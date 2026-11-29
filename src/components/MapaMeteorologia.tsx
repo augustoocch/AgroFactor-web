@@ -3,27 +3,11 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef } from "react";
 import { GeoJSON, MapContainer, Polygon, TileLayer, useMap } from "react-leaflet";
-import { ATRIBUCION_OSM, CLASES_CONTENEDOR_MAPA, URL_TILES_OSM } from "@/lib/mapa-utils";
+import { ATRIBUCION_OSM, CLASES_CONTENEDOR_MAPA, URL_TILES_OSM, colorAgua } from "@/lib/mapa-utils";
 import type { CapaMeteorologica, Lote } from "@/lib/types";
 
-/**
- * Rampa de intensidad para las bandas. Va de un verde frio a un rojo, la misma familia que la
- * escala de riesgo del resto de la app, para que "mas oscuro y mas rojo" signifique lo mismo en
- * todas las pantallas.
- */
-const RAMPA = [
-  "var(--color-risk-bajo)",
-  "var(--color-risk-medio)",
-  "var(--color-clay-500)",
-  "var(--color-clay-600)",
-  "var(--color-risk-alto)",
-];
-
-export function colorDeBanda(indice: number, total: number): string {
-  if (total <= 1) return RAMPA[RAMPA.length - 1];
-  const posicion = Math.round((indice / (total - 1)) * (RAMPA.length - 1));
-  return RAMPA[posicion];
-}
+/** Bandas de lluvia/agua: la rampa azul compartida (ver `RAMPA_AGUA`), mas oscuro = mas agua. */
+export const colorDeBanda = colorAgua;
 
 /**
  * La nitidez del borde refleja la del dato, y esa diferencia es informacion, no una

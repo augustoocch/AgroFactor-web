@@ -3,7 +3,7 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect } from "react";
 import { GeoJSON, ImageOverlay, MapContainer, Polygon, TileLayer, Tooltip, useMap } from "react-leaflet";
-import { ATRIBUCION_OSM, CLASES_CONTENEDOR_MAPA, URL_TILES_OSM } from "@/lib/mapa-utils";
+import { ATRIBUCION_OSM, CLASES_CONTENEDOR_MAPA, RAMPA_AGUA, URL_TILES_OSM, colorAgua } from "@/lib/mapa-utils";
 import type { BandaMeteorologica, EscenaReproduccion, ImagenReproduccion, LimitesGeograficos, Lote } from "@/lib/types";
 
 /** Agua observada: el azul de la marca, no el rojo de riesgo -esto es un hecho, no una alarma. */
@@ -14,27 +14,19 @@ export const COLOR_AGUA = "oklch(58% 0.14 245)";
 // tokens de globals.css.
 /** Lagunas y bajos que ya tenian agua antes del evento: presentes, pero no son anegamiento (ink-400). */
 export const COLOR_AGUA_PREVIA = "oklch(62% 0.02 250)";
-/** Agua que simula el modelo del sistema: otro tono (arcilla) para que nunca se confunda con la observada (clay-500). */
-export const COLOR_AGUA_SIMULADA = "oklch(64% 0.15 50)";
+/** Agua que simula el modelo del sistema: tono medio de la rampa azul de agua (`RAMPA_AGUA`). Va en su propio mapa, al lado del observado. */
+export const COLOR_AGUA_SIMULADA = RAMPA_AGUA[2];
 /** Contorno de los lotes: claro sobre la foto satelital, tinta oscura (ink-800) sobre el mapa base. */
 const COLOR_LOTE_SOBRE_FOTO = "oklch(92% 0.12 95)";
 const COLOR_LOTE_SOBRE_MAPA = "oklch(30% 0.03 250)";
 
 /**
- * Rampa secuencial (un solo tono, de claro a oscuro) para la lamina simulada: mas oscuro = mas
- * agua. Arcilla y no azul, para que la simulacion nunca se lea como agua observada.
+ * Lamina simulada: la rampa azul de agua compartida (claro a oscuro, mas oscuro = mas agua), igual
+ * que en el resto del sistema. Nada de rojos/arcilla: se leian como incendio.
  */
-const RAMPA_SIMULADA = [
-  "oklch(84% 0.08 58)",
-  "oklch(75% 0.12 55)",
-  "oklch(66% 0.15 50)",
-  "oklch(56% 0.14 46)",
-  "oklch(45% 0.12 42)",
-];
-
 export function colorBandaSimulada(indice: number, total: number): string {
-  if (total <= 1) return RAMPA_SIMULADA[2];
-  return RAMPA_SIMULADA[Math.round((indice / (total - 1)) * (RAMPA_SIMULADA.length - 1))];
+  if (total <= 1) return RAMPA_AGUA[2];
+  return colorAgua(indice, total);
 }
 
 function Encuadre({ bounds }: { bounds: LimitesGeograficos }) {

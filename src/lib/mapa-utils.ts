@@ -54,3 +54,23 @@ export const CLASES_CONTENEDOR_MAPA =
 
 export const ATRIBUCION_OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 export const URL_TILES_OSM = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+
+/**
+ * Rampa secuencial de agua (un solo tono azul, claro = poca agua, oscuro = mucha). Es la UNICA
+ * escala para isobandas de agua o lluvia en todo el sistema: nunca rojos, que se leen como
+ * incendio o alarma. Mismos extremos que el agua del 3D y de la simulacion plana (#cfe4f2 a
+ * #1d4d73). Valores literales, no `var(--...)`: Leaflet los escribe como atributos SVG y ahi una
+ * variable CSS no se resuelve.
+ */
+export const RAMPA_AGUA = [
+  "oklch(90% 0.03 235)",
+  "oklch(79% 0.06 238)",
+  "oklch(66% 0.09 240)",
+  "oklch(53% 0.1 242)",
+  "oklch(40% 0.085 245)",
+];
+
+export function colorAgua(indice: number, total: number): string {
+  if (total <= 1) return RAMPA_AGUA[RAMPA_AGUA.length - 1];
+  return RAMPA_AGUA[Math.round((indice / (total - 1)) * (RAMPA_AGUA.length - 1))];
+}
