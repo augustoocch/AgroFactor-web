@@ -1,0 +1,73 @@
+name: Deploy to VM
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: deploy-agrofactor-web
+  cancel-in-progress: false
+
+# Prereqs en la VM (una vez):
+#  - repo clonado en /home/hexar/agrofactor/agro-web (Node NO hace falta en el host)
+#  - /home/hexar/agrofactor/.resources/.env.web con NEXT_PUBLIC_API_BASE_URL=https://<dominio-api>
+#    (se inlinea en el bundle en build time: cambiarlo exige redeploy)
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            set -e
+            export DOCKER_BUILDKIT=1
+
+            echo "Actualizando el frontend..."
+            cd /home/hexar/agrofactor/agro-web
+            git reset --hard
+            git clean -fd
+            git fetch origin main
+            git reset --hard origin/main
+
+            echo "Preparando env de build (NEXT_PUBLIC_*)..."
+            cp /home/hexar/agrofactor/.resources/.env.web ./.env.production
+
+            echo "Build de la imagen (Node corre dentro de Docker)..."
+            docker build -t agrofactor-web .
+            rm -f ./.env.production
+
+            echo "Parando contenedor anterior (si existe)..."
+            docker network create agrofactor-network >/dev/null 2>&1 || true
+            docker rm -f agrofactor-web || true
+
+            echo "Lanzando contenedor (solo loopback; entra por nginx)..."
+            docker run -d \
+              --name agrofactor-web \
+              --restart unless-stopped \
+              --network agrofactor-network \
+              -p 127.0.0.1:3300:3000 \
+              agrofactor-web
+
+            echo "Esperando que agrofactor-web responda..."
+            for i in $(seq 1 30); do
+              CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3300/" || true)
+              case "$CODE" in 2*|3*) echo "OK ($CODE)"; break ;; esac
+              if [ "$i" -eq 30 ]; then
+                echo "❌ agrofactor-web no respondió (último código: $CODE)."
+                docker logs --tail 50 agrofactor-web || true
+                exit 1
+              fi
+              sleep 2
+            done
+
+            echo "Limpiando imágenes colgantes..."
+            docker image prune -f
