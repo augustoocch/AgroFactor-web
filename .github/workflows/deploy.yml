@@ -54,12 +54,12 @@ jobs:
               --name agrofactor-web \
               --restart unless-stopped \
               --network agrofactor-network \
-              -p 127.0.0.1:3300:3000 \
+              -p 127.0.0.1:3400:3000 \
               agrofactor-web
 
             echo "Esperando que agrofactor-web responda..."
             for i in $(seq 1 30); do
-              CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3300/" || true)
+              CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3400/" || true)
               case "$CODE" in 2*|3*) echo "OK ($CODE)"; break ;; esac
               if [ "$i" -eq 30 ]; then
                 echo "❌ agrofactor-web no respondió (último código: $CODE)."
