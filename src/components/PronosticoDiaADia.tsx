@@ -55,7 +55,7 @@ function aguaDelDia(dia: DiaAnalizado): string {
  */
 function motivoSinBandas(dia: DiaAnalizado): string {
   if (dia.precipitacionMm <= 0) {
-    return "No se espera lluvia este dia, asi que no hay agua que se acumule.";
+    return "No se espera lluvia este día, así que no hay agua que se acumule.";
   }
   return (
     `Se esperan ${dia.precipitacionMm.toFixed(1)} mm, pero el suelo llega ` +
@@ -157,7 +157,7 @@ export function PronosticoDiaADia({ loteId, establecimientoId, lotes, dias = 7 }
   if (isError || !data?.disponible) {
     return (
       <p className="rounded-2xl border border-dashed border-paper-300 p-6 text-center text-sm text-ink-600">
-        {data?.motivoNoDisponible ?? "No se pudo calcular el pronostico dia a dia."}
+        {data?.motivoNoDisponible ?? "No se pudo calcular el pronóstico día a día."}
       </p>
     );
   }

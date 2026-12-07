@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Tooltip } from "@/components/Tooltip";
 import { api, clasificarError } from "@/lib/api";
 import { useToast } from "@/lib/toast-context";
 import { InfoModal } from "@/components/InfoModal";
@@ -201,13 +202,14 @@ function BotonSugerido({
 }) {
   if (valor == null) return null;
   return (
-    <button
-      onClick={() => onUsar(String(valor))}
-      title={`Copiar ${valor}% al campo`}
-      className="rounded-full border border-brand-500/60 bg-brand-100/40 px-2 py-0.5 text-[11px] font-medium text-brand-700 transition-colors hover:bg-brand-100"
-    >
-      {etiqueta} {valor}%
-    </button>
+    <Tooltip texto={`Copiar ${valor}% al campo`} subrayado={false} enfocable={false}>
+      <button
+        onClick={() => onUsar(String(valor))}
+        className="rounded-full border border-brand-500/60 bg-brand-100/40 px-2 py-0.5 text-[11px] font-medium text-brand-700 transition-colors hover:bg-brand-100"
+      >
+        {etiqueta} {valor}%
+      </button>
+    </Tooltip>
   );
 }
 

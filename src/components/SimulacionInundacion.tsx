@@ -19,7 +19,7 @@ import type {
 const TIPO_ACTIVO_LABEL: Record<TipoActivo, string> = {
   HACIENDA: "Hacienda",
   MAQUINARIA: "Maquinaria",
-  INSTALACION: "Instalacion",
+  INSTALACION: "Instalación",
   RESERVA_FORRAJERA: "Reserva forrajera",
   CAMINO_ACCESO: "Camino / acceso",
 };
@@ -267,8 +267,8 @@ export function SimulacionInundacion({
   if (!simulacion.disponible || !simulacion.terreno || !parametrosHidro || pasos.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-paper-300 p-5 text-center text-sm text-ink-600">
-        No se pudo generar la simulacion (el servicio de elevacion no respondio). Proba de nuevo o usa el modo de
-        demostracion.
+        No se pudo generar la simulación (el servicio de elevación no respondió). Probá de nuevo o usá el modo de
+        demostración.
       </p>
     );
   }
@@ -350,7 +350,7 @@ export function SimulacionInundacion({
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-paper-50/45 backdrop-blur-[1px]">
                 <div className="flex items-center gap-2.5 rounded-full bg-paper-50 px-4 py-2 shadow-lg">
                   <span className="block h-4 w-4 animate-spin rounded-full border-2 border-paper-300 border-t-brand-700" />
-                  <span className="text-xs font-medium text-ink-800">Recalculando balance hidrico...</span>
+                  <span className="text-xs font-medium text-ink-800">Recalculando balance hídrico...</span>
                 </div>
               </div>
             )}
@@ -404,7 +404,7 @@ export function SimulacionInundacion({
                 <p className="text-[10px] font-medium uppercase tracking-wide text-ink-600">Escurrimiento</p>
                 <div className="mt-1 flex items-center gap-1.5">
                   <span className="h-1.5 w-10 rounded-full bg-gradient-to-r from-[#9fd4ef] to-[#1b6ea8]" />
-                  <span className="text-[10px] text-ink-600">lento a rapido</span>
+                  <span className="text-[10px] text-ink-600">lento a rápido</span>
                 </div>
                 <p className="mt-1 text-[10px] leading-tight text-ink-600">
                   Las flechas avanzan hacia donde va el agua.
@@ -591,7 +591,7 @@ export function SimulacionInundacion({
               max={150}
               paso={5}
               unidad=" mm"
-              ayuda="Cuanto llovio antes del evento. Sobre un suelo ya mojado, la misma lluvia deja mas agua arriba."
+              ayuda="Cuánto llovió antes del evento. Sobre un suelo ya mojado, la misma lluvia deja más agua arriba."
               onChange={(v) => onCambiar({ ...parametros, lluvia5DiasMm: v })}
             />
             <Deslizador
@@ -602,7 +602,7 @@ export function SimulacionInundacion({
               paso={0.01}
               unidad=""
               formatearValor={(v) => `${Math.round((v / HUMEDAD_SATURACION_M3M3) * 100)}% lleno`}
-              ayuda="Cuanta agua tiene el suelo antes de la primera gota. Al 100 % ya no le entra una gota mas."
+              ayuda="Cuánta agua tiene el suelo antes de la primera gota. Al 100 % ya no le entra una gota más."
               onChange={(v) => onCambiar({ ...parametros, humedadSueloM3m3: v })}
             />
           </Grupo>
@@ -615,11 +615,11 @@ export function SimulacionInundacion({
               max={80}
               paso={1}
               unidad=" km/h"
-              ayuda="Seca mas rapido el suelo y empuja el agua que queda en superficie."
+              ayuda="Seca más rápido el suelo y empuja el agua que queda en superficie."
               onChange={(v) => onCambiar({ ...parametros, vientoKmh: v })}
             />
             <Deslizador
-              etiqueta={`Direccion (${rosaDeLosVientos(parametros.direccionVientoDeg)})`}
+              etiqueta={`Dirección (${rosaDeLosVientos(parametros.direccionVientoDeg)})`}
               valor={parametros.direccionVientoDeg}
               min={0}
               max={350}
@@ -730,10 +730,10 @@ export function SimulacionInundacion({
           <Metrica
             etiqueta="Superficie anegada"
             valor={`${parametrosHidro.superficieAnegadaPct.toFixed(0)}%`}
-            detalle="Celdas con mas de 1 cm de agua"
+            detalle="Celdas con más de 1 cm de agua"
           />
           <Metrica
-            etiqueta="Infiltracion"
+            etiqueta="Infiltración"
             valor={`${parametrosHidro.infiltracionMediaMm.toFixed(0)} mm`}
             detalle={`De ${parametrosHidro.lluviaTotalMm.toFixed(0)} mm caidos`}
           />
@@ -748,7 +748,7 @@ export function SimulacionInundacion({
             valor={`${parametrosHidro.aporteExternoMm.toFixed(0)} mm`}
             detalle={
               parametrosHidro.aporteExternoMm > 0
-                ? `${((parametrosHidro.aporteExternoMm / Math.max(parametrosHidro.lluviaTotalMm, 1)) * 100).toFixed(0)}% de lo que llovio, desde los alrededores`
+                ? `${((parametrosHidro.aporteExternoMm / Math.max(parametrosHidro.lluviaTotalMm, 1)) * 100).toFixed(0)}% de lo que llovió, desde los alrededores`
                 : "El terreno de alrededor no drena hacia el campo"
             }
           />
@@ -775,8 +775,8 @@ export function SimulacionInundacion({
             detalle={`Ya ocupado ${parametrosHidro.saturacionInicialPct.toFixed(0)}%`}
           />
           <Metrica
-            etiqueta="Evapotranspiracion"
-            valor={`${parametrosHidro.et0MmDia.toFixed(1)} mm/dia`}
+            etiqueta="Evapotranspiración"
+            valor={`${parametrosHidro.et0MmDia.toFixed(1)} mm/día`}
             detalle={`Viento ${parametrosHidro.vientoKmh.toFixed(0)} km/h ${rosaDeLosVientos(parametrosHidro.direccionVientoDeg)}`}
           />
           <Metrica
@@ -788,10 +788,10 @@ export function SimulacionInundacion({
 
         {parametrosHidro.procedenciaSuelo === "SUPUESTO_REGIONAL" && (
           <p className="mt-2 rounded-xl border border-dashed border-ink-400/40 p-3 text-xs leading-snug text-ink-600">
-            El suelo de este campo no esta cargado, asi que la corrida asume grupo hidrologico D
-            -el de los suelos sodicos dominantes de la Pampa Deprimida-. Si tu campo es mas
-            arenoso, esta estimacion te sobreestima el agua que corre. Cargar la profundidad de
-            napa de un sector es lo que mas cambia el resultado.
+            El suelo de este campo no está cargado, así que la corrida asume grupo hidrológico D
+            -el de los suelos sódicos dominantes de la Pampa Deprimida-. Si tu campo es más
+            arenoso, esta estimación te sobreestima el agua que corre. Cargar la profundidad de
+            napa de un sector es lo que más cambia el resultado.
           </p>
         )}
 

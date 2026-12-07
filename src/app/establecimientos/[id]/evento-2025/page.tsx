@@ -333,7 +333,7 @@ function AvisoDatoReal() {
       <div className="text-sm leading-relaxed text-ink-800">
         <p className="font-medium text-ink-950">Reproducción de lo que pasó, con datos reales.</p>
         <p>
-          El agua en azul es la que fotografió el satélite Sentinel-2 (ESA) sobre tus lotes en 2025, y la lluvia es la registrada
+          El agua en azul es la que fotografió un satélite sobre tus lotes en 2025, y la lluvia es la registrada
           en la zona. Al lado, en otro color, está lo que simula el sistema con esa misma lluvia: así se ve si el modelo hubiera
           reproducido lo que pasó.
         </p>

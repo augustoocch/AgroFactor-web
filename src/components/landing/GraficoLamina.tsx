@@ -58,7 +58,7 @@ export function GraficoLamina() {
         viewBox={`0 0 ${W} ${H}`}
         className="w-full touch-none select-none"
         role="img"
-        aria-label={`Lluvia diaria y lamina de agua en el bajo durante ${DIAS} dias. La lamina alcanza su pico el dia ${diaPico + 1}, dos dias despues de la lluvia maxima.`}
+        aria-label={`Lluvia diaria y lámina de agua en el bajo durante ${DIAS} días. La lámina alcanza su pico el día ${diaPico + 1}, dos días después de la lluvia máxima.`}
         onPointerMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
           const px = ((e.clientX - r.left) / r.width) * W;

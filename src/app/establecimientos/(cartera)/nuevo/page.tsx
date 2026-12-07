@@ -12,9 +12,9 @@ import { ProvinciaPartidoSelect } from "@/components/ProvinciaPartidoSelect";
 import type { Establecimiento } from "@/lib/types";
 
 const schema = z.object({
-  nombre: z.string().min(2),
-  partido: z.string().min(2),
-  provincia: z.string().min(2),
+  nombre: z.string().trim().min(2, "Ingresá el nombre del establecimiento"),
+  partido: z.string().min(2, "Elegí un partido"),
+  provincia: z.string().min(2, "Elegí una provincia"),
   tipoTenencia: z.enum(["PROPIO", "ARRENDADO", "MIXTO"]),
   perfilProductivo: z.enum(["AGRICOLA", "GANADERO", "TAMBO", "MIXTO"]),
 });
@@ -22,7 +22,7 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 const PERFILES: { value: FormValues["perfilProductivo"]; label: string }[] = [
-  { value: "AGRICOLA", label: "Agricola" },
+  { value: "AGRICOLA", label: "Agrícola" },
   { value: "GANADERO", label: "Ganadero" },
   { value: "TAMBO", label: "Tambo" },
   { value: "MIXTO", label: "Mixto" },
@@ -64,7 +64,7 @@ export default function NuevoEstablecimientoPage() {
         <h1 className="font-display text-2xl font-medium text-ink-950">Nuevo establecimiento</h1>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 rounded-2xl border border-paper-300 bg-paper-50 p-6">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5 rounded-2xl border border-paper-300 bg-paper-50 p-6">
         <div>
           <label className="block text-sm font-medium text-ink-800">Nombre</label>
           <input
@@ -77,6 +77,8 @@ export default function NuevoEstablecimientoPage() {
         <ProvinciaPartidoSelect
           provincia={provinciaElegida}
           partido={partidoElegido}
+          errorProvincia={errors.provincia?.message}
+          errorPartido={errors.partido?.message}
           onCambiarProvincia={(v) => setValue("provincia", v, { shouldValidate: true })}
           onCambiarPartido={(v) => setValue("partido", v, { shouldValidate: true })}
         />

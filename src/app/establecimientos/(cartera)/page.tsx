@@ -14,7 +14,7 @@ import { useToast } from "@/lib/toast-context";
 import type { Establecimiento, MiAcceso } from "@/lib/types";
 
 const ETIQUETA_PERFIL: Record<string, string> = {
-  AGRICOLA: "Agricola",
+  AGRICOLA: "Agrícola",
   GANADERO: "Ganadero",
   TAMBO: "Tambo",
   MIXTO: "Mixto",

@@ -20,7 +20,7 @@ const COLOR_ZONA_SUELO = "#8a6b3f";
 const COLORES_CULTIVO = ["#6b8f3a", "#c2703d", "#3a5a6b", "#8a5a2f", "#5a4a6b"];
 
 const ETIQUETA_MARGEN: Record<string, string> = {
-  NINGUNO: "sin margen de accion",
+  NINGUNO: "sin margen de acción",
   COSECHA_ANTICIPADA: "cosecha anticipada",
   RESIEMBRA: "resiembra",
 };
@@ -410,7 +410,7 @@ export function MapaLote({
                 {lote.tipoUso.toLowerCase()} · antecedentes: {lote.antecedentesAnegamientoUltimos10Anios ?? 0}/10 anios
               </p>
               <p className="text-xs text-ink-600">
-                {cultivos.length === 0 ? "Sin zonas de cultivo todavia" : `${cultivos.length} zona(s) de cultivo`}
+                {cultivos.length === 0 ? "Sin zonas de cultivo todavía" : `${cultivos.length} zona(s) de cultivo`}
               </p>
             </div>
           </Popup>
@@ -472,7 +472,7 @@ export function MapaLote({
                       {activo.valorEstimado.toLocaleString("es-AR")}
                     </p>
                     {arrastrable ? (
-                      <p className="text-[11px] text-ink-600">Arrastra el marcador para ajustar su posicion.</p>
+                      <p className="text-[11px] text-ink-600">Arrastrá el marcador para ajustar su posición.</p>
                     ) : (
                       <p className="text-[11px] text-ink-600">
                         Es un activo fijo, por eso no se arrastra. Si en realidad se puede trasladar, marcalo como

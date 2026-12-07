@@ -6,6 +6,7 @@ import { api, clasificarError, descargarArchivo } from "@/lib/api";
 import { easeOutExpo } from "@/lib/motion";
 import { useToast } from "@/lib/toast-context";
 import Link from "next/link";
+import { Tooltip } from "@/components/Tooltip";
 import { EncabezadoPantalla } from "@/components/EncabezadoPantalla";
 import { InfoAside } from "@/components/InfoAside";
 import { boton, enlace } from "@/lib/estilos";
@@ -159,25 +160,27 @@ export function PanelImpactoEconomico({ establecimientoId }: { establecimientoId
               </div>
               <div className="flex items-center gap-2">
                 {informe.estado === "BORRADOR" ? (
-                  <button
-                    onClick={() => confirmar.mutate()}
-                    disabled={hayItemsSinMonto || confirmar.isPending}
-                    title={hayItemsSinMonto ? "Completá el monto de todos los ítems antes de confirmar" : undefined}
-                    className={boton.secundario}
-                  >
-                    Confirmar informe
-                  </button>
+                  <Tooltip texto={hayItemsSinMonto ? "Completá el monto de todos los ítems antes de confirmar" : undefined} subrayado={false} posicion="arriba" alineacion="derecha">
+                    <button
+                      onClick={() => confirmar.mutate()}
+                      disabled={hayItemsSinMonto || confirmar.isPending}
+                      className={boton.secundario}
+                    >
+                      Confirmar informe
+                    </button>
+                  </Tooltip>
                 ) : (
                   <span className="rounded-full bg-risk-bajo-bg px-3 py-1 text-xs font-medium text-risk-bajo-ink">Confirmado</span>
                 )}
-                <button
-                  onClick={() => generarPdf.mutate()}
-                  disabled={informe.estado !== "CONFIRMADO" || generarPdf.isPending}
-                  title={informe.estado !== "CONFIRMADO" ? "Confirmá el informe antes de descargarlo" : undefined}
-                  className={boton.primario}
-                >
-                  {generarPdf.isPending ? "Generando PDF..." : "Descargar informe"}
-                </button>
+                <Tooltip texto={informe.estado !== "CONFIRMADO" ? "Confirmá el informe antes de descargarlo" : undefined} subrayado={false} posicion="arriba" alineacion="derecha">
+                  <button
+                    onClick={() => generarPdf.mutate()}
+                    disabled={informe.estado !== "CONFIRMADO" || generarPdf.isPending}
+                    className={boton.primario}
+                  >
+                    {generarPdf.isPending ? "Generando PDF..." : "Descargar informe"}
+                  </button>
+                </Tooltip>
               </div>
             </div>
           </motion.div>
