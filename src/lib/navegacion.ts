@@ -60,7 +60,7 @@ export const GRUPOS: GrupoNavegacion[] = [
     // pasar un dato observado por uno declarado, o al reves.
     titulo: "Lo que pasó",
     secciones: [
-      { segmento: "evento-2025", etiqueta: "Inundación 2025", icono: "historico", proposito: "El anegamiento real de 2025, visto por satélite" },
+      { segmento: "evento-2025", etiqueta: "Historia del campo", icono: "historico", proposito: "Cuándo tuvo agua tu campo, con fotos del satélite" },
     ],
   },
   {
