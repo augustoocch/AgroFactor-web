@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { InfoModal } from "@/components/InfoModal";
-import { api } from "@/lib/api";
-import type { DiaAnalizado, Lote, PronosticoDiaADia as Datos } from "@/lib/types";
+import { opcionesPronosticoCampo, opcionesPronosticoLote } from "@/lib/hooks";
+import type { DiaAnalizado, Lote } from "@/lib/types";
 
 const MapaIsobandas = dynamic(() => import("@/components/MapaIsobandas").then((m) => m.MapaIsobandas), {
   ssr: false,
@@ -129,17 +129,9 @@ interface Props {
 export function PronosticoDiaADia({ loteId, establecimientoId, lotes, dias = 7 }: Props) {
   const [indice, setIndice] = useState(0);
 
-  const ruta = loteId
-    ? `/lotes/${loteId}/pronostico/dia-a-dia?dias=${dias}`
-    : `/establecimientos/${establecimientoId}/meteorologia/dia-a-dia?dias=${dias}`;
-
-  const { data, isPending, isError } = useQuery({
-    queryKey: ["pronostico-dia-a-dia", loteId ?? establecimientoId, dias],
-    queryFn: () => api.get<Datos>(ruta),
-    // El pronostico se actualiza cada pocas horas y detras hay una corrida hidrologica por dia:
-    // no tiene sentido recalcularlo al volver a la pantalla.
-    staleTime: 30 * 60 * 1000,
-  });
+  const { data, isPending, isError } = useQuery(
+    loteId ? opcionesPronosticoLote(loteId, dias) : opcionesPronosticoCampo(establecimientoId ?? "", dias),
+  );
 
   if (isPending) {
     return (

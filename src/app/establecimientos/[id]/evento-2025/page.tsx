@@ -15,6 +15,7 @@ import { api, clasificarError } from "@/lib/api";
 import { boton, tarjeta } from "@/lib/estilos";
 import { revealVariants } from "@/lib/motion";
 import { rutaDe } from "@/lib/navegacion";
+import { contradiceAntecedentes } from "@/lib/panorama";
 import { useToast } from "@/lib/toast-context";
 import type { Establecimiento, ImagenReproduccion, Lote, LoteReproduccion, Reproduccion2025 } from "@/lib/types";
 
@@ -362,7 +363,7 @@ function TablaLotes({
   onVerFecha: (fecha: string) => void;
 }) {
   const ordenados = [...lotes].sort((a, b) => (b.maxPct ?? -1) - (a.maxPct ?? -1));
-  const antecedentesPorLote = new Map(lotesPlano.map((l) => [l.id, l.antecedentesAnegamientoUltimos10Anios ?? 0]));
+  const antecedentesPorLote = new Map(lotesPlano.map((l) => [l.id, l.antecedentesAnegamientoUltimos10Anios]));
   return (
     <div className="overflow-x-auto rounded-xl border border-paper-300 bg-paper-50">
       <table className="w-full min-w-[520px] text-left text-sm">
@@ -380,7 +381,7 @@ function TablaLotes({
                 <td className="px-4 py-3">
                   <p className="font-medium text-ink-950">{l.nombre ?? "Lote"}</p>
                   <p className="text-xs text-ink-600">{ha(l.superficieHa)}</p>
-                  {l.huboAnegamiento && antecedentesPorLote.get(l.loteId) === 0 && (
+                  {antecedentesPorLote.has(l.loteId) && contradiceAntecedentes(l.huboAnegamiento, antecedentesPorLote.get(l.loteId)) && (
                     <p className="mt-1 max-w-xs text-xs text-ink-800">
                       El satélite vio agua {l.diasConAgua} {l.diasConAgua === 1 ? "día" : "días"} en 2025, pero los antecedentes
                       dicen 0 de 10 años. Conviene revisar ese dato.{" "}

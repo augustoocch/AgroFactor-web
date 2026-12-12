@@ -1,10 +1,38 @@
-import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { api, clasificarError } from "@/lib/api";
 import { useToast } from "@/lib/toast-context";
-import type { Activo, Coordenada, EvaluacionRiesgo, Lote } from "@/lib/types";
+import type { Activo, Coordenada, EvaluacionRiesgo, Lote, PronosticoDiaADia } from "@/lib/types";
 
-/** Ultima evaluacion de riesgo por lote, para pintar el mapa. Un lote sin evaluacion todavia no rompe la vista. */
-export function useScoresRiesgo(lotes: Lote[]) {
+/**
+ * Pronostico dia a dia. Panorama y Pronostico lo piden con las mismas opciones (clave, pedido y
+ * vigencia) para compartir cache: el pronostico se actualiza cada pocas horas y detras hay una
+ * corrida hidrologica por dia, asi que no tiene sentido recalcularlo al volver a la pantalla.
+ */
+function opcionesPronostico(clave: string, ruta: string, dias: number) {
+  return queryOptions({
+    queryKey: ["pronostico-dia-a-dia", clave, dias],
+    queryFn: () => api.get<PronosticoDiaADia>(ruta),
+    staleTime: 30 * 60 * 1000,
+  });
+}
+
+export function opcionesPronosticoCampo(establecimientoId: string, dias: number) {
+  return opcionesPronostico(
+    establecimientoId,
+    `/establecimientos/${establecimientoId}/meteorologia/dia-a-dia?dias=${dias}`,
+    dias,
+  );
+}
+
+export function opcionesPronosticoLote(loteId: string, dias: number) {
+  return opcionesPronostico(loteId, `/lotes/${loteId}/pronostico/dia-a-dia?dias=${dias}`, dias);
+}
+
+/**
+ * Ultima evaluacion de riesgo por lote, para pintar el mapa. Un lote sin evaluacion todavia no
+ * rompe la vista. `cargando` distingue "todavia no llego" de "no tiene evaluacion".
+ */
+export function useScoresRiesgoConEstado(lotes: Lote[]) {
   const resultados = useQueries({
     queries: lotes.map((lote) => ({
       queryKey: ["evaluacion-riesgo", lote.id, "ultima"],
@@ -19,7 +47,28 @@ export function useScoresRiesgo(lotes: Lote[]) {
     const data = resultados[i]?.data;
     if (data) scorePorLote[lote.id] = data.scoreSusceptibilidad;
   });
-  return scorePorLote;
+  return { scorePorLote, cargando: resultados.some((r) => r.isPending) };
+}
+
+export function useScoresRiesgo(lotes: Lote[]) {
+  return useScoresRiesgoConEstado(lotes).scorePorLote;
+}
+
+/** Calcula el riesgo de los lotes que todavia no tienen evaluacion y deja el resultado en cache. */
+export function useEvaluarPendientes(sinEvaluar: Lote[]) {
+  const queryClient = useQueryClient();
+  const { notificar } = useToast();
+  return useMutation({
+    mutationFn: () =>
+      Promise.all(sinEvaluar.map((l) => api.post<EvaluacionRiesgo>(`/lotes/${l.id}/evaluaciones-riesgo`))),
+    onSuccess: (evaluaciones) => {
+      evaluaciones.forEach((e) => queryClient.setQueryData(["evaluacion-riesgo", e.loteId, "ultima"], e));
+    },
+    onError: (e) => {
+      const { tipo, mensaje } = clasificarError(e);
+      notificar(tipo, mensaje);
+    },
+  });
 }
 
 /**
