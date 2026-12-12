@@ -7,6 +7,7 @@ import { CargaPorCoordenadas, type VistaPreviaLote } from "@/components/CargaPor
 import { EncabezadoPantalla } from "@/components/EncabezadoPantalla";
 import { ListaLotes } from "@/components/ListaLotes";
 import { NuevoLoteForm } from "@/components/NuevoLoteForm";
+import { PestanasLotes } from "@/components/PestanasLotes";
 import { api } from "@/lib/api";
 import { useReubicarActivo, useScoresRiesgo } from "@/lib/hooks";
 import type { Activo, Coordenada, Establecimiento, Lote } from "@/lib/types";
@@ -73,6 +74,7 @@ export default function LotesPage({ params }: PageProps<"/establecimientos/[id]/
         titulo="Lotes"
         descripcion="Con «+ Lote» en el mapa elegís dibujarlo o cargar sus coordenadas. Adentro de cada lote se cargan sus cultivos, sus activos y su suelo."
       />
+      <PestanasLotes establecimientoId={id} activa="lotes" />
 
       {/* El panel va antes del mapa en el mismo contenedor: el mapa no se vuelve a montar al abrirlo. */}
       <div className={porCoordenadas ? "grid items-start gap-4 lg:grid-cols-[minmax(0,30rem)_1fr]" : ""}>

@@ -48,7 +48,7 @@ export default function SimulacionPage({ params }: PageProps<"/establecimientos/
     <div>
       <EncabezadoPantalla
         segmento="simulacion"
-        titulo="Simulador de lluvia"
+        titulo="Probar una lluvia"
         descripcion="Elegí cuánta lluvia y en cuántas horas, y mirá hora a hora dónde se juntaría el agua. Es un escenario que armás vos, no un pronóstico."
         ayuda={
           <InfoAside titulo="Qué calcula el simulador" etiqueta="Qué tiene en cuenta">
@@ -72,7 +72,12 @@ function SeccionSimulacion({ establecimientoId, lotes }: { establecimientoId: st
   const loteInicial = useSearchParams().get("lote");
   const router = useRouter();
   const [activa, setActiva] = useState(false);
-  const [alcance, setAlcanceLocal] = useState<string>(loteInicial ?? TODO_EL_PREDIO);
+  const [alcanceElegido, setAlcanceLocal] = useState<string>(loteInicial ?? TODO_EL_PREDIO);
+  // Un ?lote= que no es de este campo no se acepta: se vuelve a "Todo el predio".
+  const alcance =
+    lotes.length > 0 && alcanceElegido !== TODO_EL_PREDIO && !lotes.some((l) => l.id === alcanceElegido)
+      ? TODO_EL_PREDIO
+      : alcanceElegido;
   // El alcance queda en la URL: se puede volver atras, recargar o compartir el mismo escenario.
   const setAlcance = (nuevo: string) => {
     setAlcanceLocal(nuevo);

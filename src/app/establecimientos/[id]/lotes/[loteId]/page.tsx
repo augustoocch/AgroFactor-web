@@ -141,7 +141,7 @@ export default function LoteRiesgoPage({ params }: PageProps<"/establecimientos/
         className={`${tarjeta} group flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:border-brand-500`}
       >
         <div>
-          <p className="font-medium text-ink-950">Probar un escenario de lluvia sobre este lote</p>
+          <p className="font-medium text-ink-950">Probar una lluvia sobre este lote</p>
           <p className="text-sm text-ink-600">
             Elegí cuánto llueve y mirá hora a hora dónde se junta el agua, incluyendo la que baja del terreno vecino.
           </p>

@@ -103,7 +103,7 @@ export default function PanoramaPage({ params }: PageProps<"/establecimientos/[i
 
   const bajada =
     lotes.length === 0
-      ? "Con los lotes dibujados y lo que hay en cada uno, el sistema puede estimar qué se anega, cuánto dinero está en juego y qué conviene proteger primero."
+      ? "Con los lotes dibujados y lo que hay en cada uno, el sistema puede estimar qué se anega, cuánta plata hay en riesgo y qué conviene proteger primero."
       : alertas.length > 0
         ? "El pronóstico real se simula todas las madrugadas sobre cada lote. Abajo, dónde se juntaría el agua y qué conviene atender primero."
         : "La revisión automática corre todas las madrugadas sobre el pronóstico real. Mientras tanto, así está el riesgo de cada lote.";
@@ -194,6 +194,17 @@ export default function PanoramaPage({ params }: PageProps<"/establecimientos/[i
           </motion.section>
         </div>
       )}
+
+      <Link
+        href={rutaDe(id, "evento-2025")}
+        className={`${tarjeta} group mt-10 flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:border-brand-500`}
+      >
+        <div>
+          <p className="font-medium text-ink-950">Historia del campo</p>
+          <p className="text-sm text-ink-600">Cuándo tuvo agua tu campo, con fotos del satélite.</p>
+        </div>
+        <Icono nombre="derecha" className="h-5 w-5 shrink-0 text-ink-400 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-700" />
+      </Link>
     </div>
   );
 }
@@ -450,10 +461,11 @@ function QueAtenderPrimero({
       />
       {total > 0 && (
         <div className="mb-4 border-l-2 border-clay-500 pl-4">
+          <p className="text-xs font-medium uppercase tracking-[0.08em] text-ink-600">Plata en riesgo</p>
           <p className="font-display text-3xl font-medium tabular-nums text-ink-950">
             USD {Math.round(total).toLocaleString("es-AR")}
           </p>
-          <p className="text-sm text-ink-600">en riesgo entre los {plan.items.length} activos del plan</p>
+          <p className="text-sm text-ink-600">entre los {plan.items.length} activos del plan</p>
         </div>
       )}
       <ol className="space-y-2">
@@ -471,7 +483,7 @@ function QueAtenderPrimero({
               <p className="mt-0.5 text-sm leading-snug text-ink-700">{item.recomendacion}</p>
               {item.valorEnRiesgo != null && (
                 <p className="mt-1 font-mono text-xs text-ink-600">
-                  USD {Math.round(item.valorEnRiesgo).toLocaleString("es-AR")} en riesgo
+                  Plata en riesgo: USD {Math.round(item.valorEnRiesgo).toLocaleString("es-AR")}
                 </p>
               )}
             </div>

@@ -9,6 +9,7 @@ import { EncabezadoPantalla, TituloSeccion } from "@/components/EncabezadoPantal
 import { Icono } from "@/components/Icono";
 import { InfoAside } from "@/components/InfoAside";
 import { COLOR_AGUA, COLOR_AGUA_PREVIA } from "@/components/MapaReproduccion";
+import { PestanasLotes } from "@/components/PestanasLotes";
 import { SerieAnegamiento2025, fechaCorta } from "@/components/SerieAnegamiento2025";
 import { api, clasificarError } from "@/lib/api";
 import { boton, tarjeta } from "@/lib/estilos";
@@ -114,6 +115,7 @@ export default function Evento2025Page({ params }: PageProps<"/establecimientos/
           </InfoAside>
         }
       />
+      <PestanasLotes establecimientoId={id} activa="historia" />
 
       <AvisoDatoReal />
 

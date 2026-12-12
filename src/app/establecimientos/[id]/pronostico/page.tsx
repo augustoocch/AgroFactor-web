@@ -20,7 +20,7 @@ const MapaIsobandas = dynamic(
 /**
  * Pronostico: solo DATO (lo que se espera y lo que ya cayo). La simulacion de escenarios, que es
  * una HIPOTESIS armada por el usuario, vivia al pie de esta misma pantalla y se leia como parte
- * del pronostico; ahora tiene su pantalla propia en "Anticipar".
+ * del pronostico; ahora tiene su pantalla propia, alcanzable desde "Qué viene".
  *
  * Orden: primero los proximos dias (lo que se usa para decidir), despues el estado actual y lo
  * acumulado (el contexto), y al final lo observado por satelite, que tarda en llegar.
@@ -49,7 +49,7 @@ export default function PronosticoPage({ params }: PageProps<"/establecimientos/
         descripcion="La lluvia de los próximos días sobre tu campo, con qué humedad la recibe el suelo y dónde se juntaría el agua."
         acciones={
           <Link href={rutaDe(id, "simulacion")} className={enlace}>
-            Probar otro escenario de lluvia
+            Probar una lluvia
           </Link>
         }
       />

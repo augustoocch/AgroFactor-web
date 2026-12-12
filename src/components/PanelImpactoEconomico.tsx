@@ -82,7 +82,7 @@ export function PanelImpactoEconomico({ establecimientoId }: { establecimientoId
     <div>
       <EncabezadoPantalla
         segmento="impacto"
-        titulo="Impacto económico"
+        titulo="Cuánto se perdió"
         descripcion="Daños, producción perdida y costos de recuperación, en dólares y a precio de mercado del día. Es un borrador que podés corregir antes de confirmarlo."
         ayuda={
           <InfoAside titulo="Cómo se arma este informe" etiqueta="De dónde salen los precios">
