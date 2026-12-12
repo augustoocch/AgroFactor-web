@@ -4,7 +4,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { z } from "zod";
 import { api, clasificarError } from "@/lib/api";
+import { anilloEnCuenca } from "@/lib/cuenca-salado";
+import { useEvaluarLote } from "@/lib/hooks";
 import { useToast } from "@/lib/toast-context";
+import { AvisoFueraDeCuenca } from "@/components/AvisoFueraDeCuenca";
 import { Modal } from "@/components/Modal";
 import type { Coordenada, Lote, TipoUso } from "@/lib/types";
 
@@ -32,6 +35,7 @@ interface Props {
 export function NuevoLoteForm({ establecimientoId, anillo, onCerrar, onGuardado }: Props) {
   const queryClient = useQueryClient();
   const { notificar } = useToast();
+  const evaluarLote = useEvaluarLote();
   const [nombre, setNombre] = useState("");
   const [tipoUso, setTipoUso] = useState<TipoUso>("PASTURA");
   const [antecedentes, setAntecedentes] = useState<number>(0);
@@ -47,13 +51,14 @@ export function NuevoLoteForm({ establecimientoId, anillo, onCerrar, onGuardado 
         anillo,
         antecedentesAnegamientoUltimos10Anios: antecedentes,
       }),
-    onSuccess: () => {
+    onSuccess: (lote) => {
       queryClient.invalidateQueries({ queryKey: ["lotes", establecimientoId] });
+      evaluarLote.mutate(lote.id);
       setNombre("");
       setTipoUso("PASTURA");
       setAntecedentes(0);
       setErrores({});
-      notificar("exito", "Lote guardado");
+      notificar("exito", "Lote guardado. Calculando su riesgo…");
       onGuardado?.();
       onCerrar();
     },
@@ -80,6 +85,7 @@ export function NuevoLoteForm({ establecimientoId, anillo, onCerrar, onGuardado 
         noValidate
         className="space-y-3"
       >
+        {anillo !== null && !anilloEnCuenca(anillo) && <AvisoFueraDeCuenca />}
         <div>
           <label className="block text-xs font-medium text-ink-700">Nombre del lote</label>
           <input

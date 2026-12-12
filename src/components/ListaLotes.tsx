@@ -3,7 +3,7 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { Icono } from "@/components/Icono";
-import { RiesgoChip } from "@/components/RiesgoChip";
+import { EstadoRiesgoLote } from "@/components/EstadoRiesgoLote";
 import { revealVariants } from "@/lib/motion";
 import type { Lote } from "@/lib/types";
 
@@ -48,11 +48,7 @@ export function ListaLotes({ establecimientoId, lotes, scorePorLote }: Props) {
                   {antecedentes === 0 ? "sin anegamientos en 10 años" : `se anegó ${antecedentes} de los últimos 10 años`}
                 </p>
               </Link>
-              {scorePorLote[lote.id] !== undefined ? (
-                <RiesgoChip score={scorePorLote[lote.id]} />
-              ) : (
-                <span className="text-xs text-ink-500">Sin evaluar</span>
-              )}
+              <EstadoRiesgoLote loteId={lote.id} score={scorePorLote[lote.id]} />
               <Link
                 href={`${hrefDetalle}/mapa?dibujar=cultivo`}
                 className="text-sm text-brand-700 hover:underline hover:underline-offset-[3px]"

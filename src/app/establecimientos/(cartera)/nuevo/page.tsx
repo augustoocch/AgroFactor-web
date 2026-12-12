@@ -1,15 +1,18 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { api, ApiError } from "@/lib/api";
+import { puntoEnCuenca } from "@/lib/cuenca-salado";
 import { revealVariants } from "@/lib/motion";
+import { AvisoFueraDeCuenca } from "@/components/AvisoFueraDeCuenca";
 import { ProvinciaPartidoSelect } from "@/components/ProvinciaPartidoSelect";
-import type { Establecimiento } from "@/lib/types";
+import type { Coordenada, Establecimiento } from "@/lib/types";
 
 const schema = z.object({
   nombre: z.string().trim().min(2, "Ingresá el nombre del establecimiento"),
@@ -47,11 +50,25 @@ export default function NuevoEstablecimientoPage() {
   const provinciaElegida = watch("provincia");
   const partidoElegido = watch("partido");
 
+  // Misma consulta que usa Lotes para centrar el mapa. Si el partido no esta en el catalogo da 404
+  // y simplemente no hay aviso.
+  const { data: centroPartido = null } = useQuery({
+    queryKey: ["centroide-partido", provinciaElegida, partidoElegido],
+    queryFn: () =>
+      api.get<Coordenada>(
+        `/catalogo/centroide?provincia=${encodeURIComponent(provinciaElegida)}&partido=${encodeURIComponent(partidoElegido)}`,
+      ),
+    enabled: provinciaElegida.length > 1 && partidoElegido.length > 1,
+    retry: false,
+    staleTime: Infinity,
+  });
+  const fueraDeCuenca = centroPartido !== null && !puntoEnCuenca(centroPartido);
+
   const onSubmit = async (values: FormValues) => {
     setError(null);
     try {
       const establecimiento = await api.post<Establecimiento>("/establecimientos", values);
-      router.push(`/establecimientos/${establecimiento.id}`);
+      router.push(`/establecimientos/${encodeURIComponent(establecimiento.id)}/lotes?alta=1`);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "No se pudo crear el establecimiento");
     }
@@ -82,6 +99,7 @@ export default function NuevoEstablecimientoPage() {
           onCambiarProvincia={(v) => setValue("provincia", v, { shouldValidate: true })}
           onCambiarPartido={(v) => setValue("partido", v, { shouldValidate: true })}
         />
+        {fueraDeCuenca && <AvisoFueraDeCuenca />}
 
         <div>
           <label className="block text-sm font-medium text-ink-800">Tenencia</label>
@@ -97,6 +115,7 @@ export default function NuevoEstablecimientoPage() {
 
         <div>
           <label className="block text-sm font-medium text-ink-800">Perfil productivo</label>
+          <p className="mt-0.5 text-xs text-ink-600">Cambia qué se protege primero en el plan</p>
           <div className="mt-1.5 grid grid-cols-2 gap-2">
             {PERFILES.map((p) => (
               <label
@@ -112,10 +131,6 @@ export default function NuevoEstablecimientoPage() {
               </label>
             ))}
           </div>
-          <p className="mt-2 text-xs text-ink-600">
-            Define con qué orden arranca el plan de acción. En un tambo pesan más los caminos; en
-            uno ganadero, la hacienda. Se puede cambiar después.
-          </p>
         </div>
 
         {error && <p className="text-sm text-risk-alto">{error}</p>}

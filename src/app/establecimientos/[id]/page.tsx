@@ -9,11 +9,16 @@ import { AvisoAntecedentes } from "@/components/AvisoAntecedentes";
 import { EncabezadoPantalla, TituloSeccion } from "@/components/EncabezadoPantalla";
 import { Icono } from "@/components/Icono";
 import { InfoAside } from "@/components/InfoAside";
-import { RiesgoChip } from "@/components/RiesgoChip";
+import { EstadoRiesgoLote } from "@/components/EstadoRiesgoLote";
 import { TarjetasPanorama } from "@/components/TarjetasPanorama";
 import { api } from "@/lib/api";
 import { boton, enlace, tarjeta } from "@/lib/estilos";
-import { opcionesPronosticoCampo, useEvaluarPendientes, useScoresRiesgoConEstado } from "@/lib/hooks";
+import {
+  opcionesPronosticoCampo,
+  useEvaluarPendientes,
+  useLotesCalculandose,
+  useScoresRiesgoConEstado,
+} from "@/lib/hooks";
 import { revealVariants } from "@/lib/motion";
 import { rutaDe } from "@/lib/navegacion";
 import { accionPrincipal, lotesContradichos, resumenSemana, TITULO_REVISANDO } from "@/lib/panorama";
@@ -94,7 +99,10 @@ export default function PanoramaPage({ params }: PageProps<"/establecimientos/[i
 
   const { scorePorLote, cargando: cargandoScores } = useScoresRiesgoConEstado(lotes);
   const sinEvaluar = lotes.filter((l) => scorePorLote[l.id] === undefined);
-  const evaluarPendientes = useEvaluarPendientes(sinEvaluar);
+  // Un lote que ya esta calculandose (recien dibujado) no se vuelve a pedir: seria un segundo calculo.
+  const calculandose = useLotesCalculandose();
+  const evaluarPendientes = useEvaluarPendientes(sinEvaluar.filter((l) => !calculandose.includes(l.id)));
+  const hayCalculo = calculandose.length > 0;
 
   if (!establecimiento || cargandoLotes) return <PanoramaCargando />;
 
@@ -121,8 +129,12 @@ export default function PanoramaPage({ params }: PageProps<"/establecimientos/[i
         {accion.texto}
       </Link>
     ) : (
-      <button onClick={() => evaluarPendientes.mutate()} disabled={evaluarPendientes.isPending} className={boton.primario}>
-        {evaluarPendientes.isPending ? "Calculándolo…" : accion.texto}
+      <button
+        onClick={() => evaluarPendientes.mutate()}
+        disabled={evaluarPendientes.isPending || hayCalculo}
+        className={boton.primario}
+      >
+        {evaluarPendientes.isPending || hayCalculo ? "Calculándolo…" : accion.texto}
       </button>
     )
   ) : undefined;
@@ -202,6 +214,7 @@ export default function PanoramaPage({ params }: PageProps<"/establecimientos/[i
               lotes={lotes}
               scorePorLote={scorePorLote}
               evaluarPendientes={evaluarPendientes}
+              hayCalculo={hayCalculo}
             />
           </motion.section>
 
@@ -385,11 +398,13 @@ function LotesPorRiesgo({
   lotes,
   scorePorLote,
   evaluarPendientes,
+  hayCalculo,
 }: {
   establecimientoId: string;
   lotes: Lote[];
   scorePorLote: Record<string, number>;
   evaluarPendientes: { mutate: () => void; isPending: boolean };
+  hayCalculo: boolean;
 }) {
   const sinEvaluar = lotes.filter((l) => scorePorLote[l.id] === undefined);
   const ordenados = [...lotes].sort((a, b) => (scorePorLote[b.id] ?? -1) - (scorePorLote[a.id] ?? -1));
@@ -398,18 +413,14 @@ function LotesPorRiesgo({
     <div className="mt-4">
       <ul className="divide-y divide-paper-200 border-y border-paper-200">
         {ordenados.map((lote) => (
-          <li key={lote.id}>
+          <li key={lote.id} className="flex items-center justify-between gap-3 py-2.5">
             <Link
               href={`${rutaDe(establecimientoId, "lotes")}/${lote.id}`}
-              className="group flex items-center justify-between gap-3 py-2.5 transition-colors hover:text-brand-700"
+              className="group min-w-0 flex-1 transition-colors hover:text-brand-700"
             >
-              <span className="truncate text-sm font-medium text-ink-900 group-hover:text-brand-700">{lote.nombre}</span>
-              {scorePorLote[lote.id] !== undefined ? (
-                <RiesgoChip score={scorePorLote[lote.id]} />
-              ) : (
-                <span className="text-xs text-ink-500">Sin evaluar</span>
-              )}
+              <span className="block truncate text-sm font-medium text-ink-900 group-hover:text-brand-700">{lote.nombre}</span>
             </Link>
+            <EstadoRiesgoLote loteId={lote.id} score={scorePorLote[lote.id]} />
           </li>
         ))}
       </ul>
@@ -419,8 +430,12 @@ function LotesPorRiesgo({
             {sinEvaluar.length === 1 ? "Un lote todavía no tiene" : `${sinEvaluar.length} lotes todavía no tienen`} su riesgo
             calculado.
           </span>
-          <button onClick={() => evaluarPendientes.mutate()} disabled={evaluarPendientes.isPending} className={boton.sutil}>
-            {evaluarPendientes.isPending ? "Calculando..." : "Calcular ahora"}
+          <button
+            onClick={() => evaluarPendientes.mutate()}
+            disabled={evaluarPendientes.isPending || hayCalculo}
+            className={boton.sutil}
+          >
+            {evaluarPendientes.isPending || hayCalculo ? "Calculando..." : "Calcular ahora"}
           </button>
         </div>
       )}

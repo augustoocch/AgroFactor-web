@@ -30,7 +30,9 @@ type Pestana = "cultivos" | "activos" | "suelo";
  */
 export default function LoteMapaPage({ params }: PageProps<"/establecimientos/[id]/lotes/[loteId]/mapa">) {
   const { id, loteId } = use(params);
-  const autoDibujar = useSearchParams().get("dibujar") === "cultivo";
+  const dibujar = useSearchParams().get("dibujar");
+  const autoDibujar = dibujar === "cultivo";
+  const autoDibujarActivo = dibujar === "activo";
   const router = useRouter();
   const queryClient = useQueryClient();
   const { notificar } = useToast();
@@ -109,6 +111,7 @@ export default function LoteMapaPage({ params }: PageProps<"/establecimientos/[i
         onEditarActivo={(activo) => router.push(`${base}/activos/${activo.id}`)}
         onActivoMovido={(activo, coordenada) => reubicarActivo.mutate({ activo, coordenada })}
         autoDibujar={autoDibujar}
+        autoDibujarActivo={autoDibujarActivo}
         zonasSuelo={zonasSuelo}
         autoDibujarSuelo={dibujandoSuelo}
         onZonaSueloDibujada={(anillo) => {

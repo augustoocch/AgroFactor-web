@@ -72,6 +72,7 @@ function EditorDelLote({
   onRechazo,
   onDibujoCancelado,
   autoIniciar,
+  autoIniciarActivo,
   autoDibujarSuelo,
 }: {
   lote: Lote;
@@ -83,6 +84,7 @@ function EditorDelLote({
   onRechazo: (motivo: string) => void;
   onDibujoCancelado?: () => void;
   autoIniciar: boolean;
+  autoIniciarActivo: boolean;
   autoDibujarSuelo?: boolean;
 }) {
   const map = useMap();
@@ -93,6 +95,7 @@ function EditorDelLote({
   const intencion = useRef<"cultivo" | "suelo">("cultivo");
   const capaEnEdicion = useRef<L.Polygon | L.Marker | null>(null);
   const autoIniciado = useRef(false);
+  const activoIniciado = useRef(false);
   const sueloIniciado = useRef(false);
   const dibujando = modo !== "ninguno";
 
@@ -165,6 +168,15 @@ function EditorDelLote({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoIniciar, map]);
+
+  // Se llega desde "Ubicar en el mapa" en Activos: arranca con el marcador listo para arrastrar.
+  useEffect(() => {
+    if (autoIniciarActivo && !activoIniciado.current) {
+      activoIniciado.current = true;
+      empezarDibujo("activo");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoIniciarActivo, map]);
 
   // Se llega desde "Dibujar un sector" del panel de suelo: arranca a dibujar sin un click extra.
   // El guard es un ref y no el estado `modo` para que cancelar el dibujo no lo reabra en bucle;
@@ -310,6 +322,8 @@ interface Props {
   onActivoMovido: (activo: Activo, coordenada: Coordenada) => void;
   /** true si se llego con "+ Cultivo" desde la lista de lotes: arranca a dibujar sin un click extra. */
   autoDibujar?: boolean;
+  /** true si se llego desde "Ubicar en el mapa" en Activos: arranca ubicando un activo. */
+  autoDibujarActivo?: boolean;
 }
 
 /** Mapa grande y enfocado a un solo lote (vista de detalle): el lote de referencia + sus zonas de cultivo dibujables. */
@@ -328,6 +342,7 @@ export function MapaLote({
   onDibujoCancelado,
   autoDibujarSuelo = false,
   autoDibujar = false,
+  autoDibujarActivo = false,
 }: Props) {
   const [geomanListo, setGeomanListo] = useState(false);
 
@@ -364,6 +379,7 @@ export function MapaLote({
           onRechazo={onRechazo}
           onDibujoCancelado={onDibujoCancelado}
           autoIniciar={autoDibujar}
+          autoIniciarActivo={autoDibujarActivo}
           autoDibujarSuelo={autoDibujarSuelo}
         />
 
