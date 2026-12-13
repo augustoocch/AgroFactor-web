@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { PartidoCatalogo, ProvinciaCatalogo } from "@/lib/types";
@@ -10,13 +10,24 @@ interface Props {
   partido: string;
   onCambiarProvincia: (provincia: string) => void;
   onCambiarPartido: (partido: string) => void;
+  errorProvincia?: string;
+  errorPartido?: string;
 }
 
 const selectClassName =
   "mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3.5 py-2.5 text-sm outline-none focus:border-brand-500";
 
 /** Selector en dos pasos (provincia -> partido) contra el catalogo de CatalogoPartidosService en api-core. */
-export function ProvinciaPartidoSelect({ provincia, partido, onCambiarProvincia, onCambiarPartido }: Props) {
+export function ProvinciaPartidoSelect({
+  provincia,
+  partido,
+  onCambiarProvincia,
+  onCambiarPartido,
+  errorProvincia,
+  errorPartido,
+}: Props) {
+  const idErrorProvincia = useId();
+  const idErrorPartido = useId();
   const [provinciaCodigo, setProvinciaCodigo] = useState("");
 
   const { data: provincias = [] } = useQuery({
@@ -49,6 +60,8 @@ export function ProvinciaPartidoSelect({ provincia, partido, onCambiarProvincia,
         <select
           className={selectClassName}
           value={provinciaCodigo}
+          aria-invalid={errorProvincia ? true : undefined}
+          aria-describedby={errorProvincia ? idErrorProvincia : undefined}
           onChange={(e) => {
             const codigo = e.target.value;
             const nombre = provincias.find((p) => p.codigo === codigo)?.nombre ?? "";
@@ -64,6 +77,11 @@ export function ProvinciaPartidoSelect({ provincia, partido, onCambiarProvincia,
             </option>
           ))}
         </select>
+        {errorProvincia && (
+          <p id={idErrorProvincia} className="mt-1 text-xs text-risk-alto">
+            {errorProvincia}
+          </p>
+        )}
       </div>
       <div>
         <label className="block text-sm font-medium text-ink-800">Partido</label>
@@ -71,15 +89,22 @@ export function ProvinciaPartidoSelect({ provincia, partido, onCambiarProvincia,
           className={selectClassName}
           value={partido}
           disabled={!provinciaCodigo}
+          aria-invalid={errorPartido ? true : undefined}
+          aria-describedby={errorPartido ? idErrorPartido : undefined}
           onChange={(e) => onCambiarPartido(e.target.value)}
         >
-          <option value="">{provinciaCodigo ? "Seleccionar..." : "Elegi una provincia primero"}</option>
+          <option value="">{provinciaCodigo ? "Seleccionar..." : "Elegí una provincia primero"}</option>
           {partidos.map((p) => (
             <option key={p.id} value={p.nombre}>
               {p.nombre}
             </option>
           ))}
         </select>
+        {errorPartido && (
+          <p id={idErrorPartido} className="mt-1 text-xs text-risk-alto">
+            {errorPartido}
+          </p>
+        )}
       </div>
     </div>
   );

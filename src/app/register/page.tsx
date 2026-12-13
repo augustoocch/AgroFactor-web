@@ -14,9 +14,9 @@ import { BrandMark } from "@/components/BrandMark";
 import type { AuthResponse } from "@/lib/types";
 
 const schema = z.object({
-  nombre: z.string().min(2, "Ingresa tu nombre"),
-  email: z.string().email("Email invalido"),
-  password: z.string().min(8, "Minimo 8 caracteres"),
+  nombre: z.string().min(2, "Ingresá tu nombre"),
+  email: z.string().min(1, "Ingresá tu email").email("Email inválido"),
+  password: z.string().min(8, "Mínimo 8 caracteres"),
   perfil: z.enum(["PRODUCTOR", "ASESOR", "ADMINISTRADOR"]),
 });
 
@@ -85,7 +85,7 @@ export default function RegisterPage({ searchParams }: PageProps<"/register">) {
             )}
           </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-ink-800">Nombre</label>
               <input
@@ -106,7 +106,7 @@ export default function RegisterPage({ searchParams }: PageProps<"/register">) {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-ink-800">Contrasena</label>
+              <label className="block text-sm font-medium text-ink-800">Contraseña</label>
               <input
                 type="password"
                 className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3.5 py-2.5 text-sm text-ink-950 outline-none focus:border-brand-500"
@@ -152,9 +152,9 @@ export default function RegisterPage({ searchParams }: PageProps<"/register">) {
           </form>
 
           <p className="text-center text-sm text-ink-600">
-            Ya tenes cuenta?{" "}
+            ¿Ya tenés cuenta?{" "}
             <Link href={tokenInvitacion ? `/login?invitacion=${tokenInvitacion}` : "/login"} className="font-medium text-brand-700 underline underline-offset-2">
-              Ingresa
+              Ingresá
             </Link>
           </p>
         </div>

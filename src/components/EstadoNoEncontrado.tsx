@@ -23,7 +23,7 @@ export function EstadoNoEncontrado({ error, onReintentar }: { error: unknown; on
         }
       : status === 403
         ? {
-            titulo: "No tenes acceso a este establecimiento",
+            titulo: "No tenés acceso a este establecimiento",
             // El backend explica el caso del campo cedido; si no, el acceso se pide al titular.
             detalle:
               error instanceof Error && error.message.includes("cedido")
@@ -35,7 +35,7 @@ export function EstadoNoEncontrado({ error, onReintentar }: { error: unknown; on
             detalle:
               error instanceof Error && error.message
                 ? error.message
-                : "Puede ser una interrupcion momentanea de la conexion.",
+                : "Puede ser una interrupción momentánea de la conexión.",
           };
 
   // Un 4xx no se arregla reintentando; solo ofrecemos reintentar cuando puede servir de algo.

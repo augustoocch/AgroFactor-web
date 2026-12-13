@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { api } from "@/lib/api";
 import { easeOutExpo } from "@/lib/motion";
+import { mmDelDia } from "@/lib/pronostico-frases";
 import { Tooltip } from "@/components/Tooltip";
 import { ClimaEscena } from "@/components/ClimaEscena";
 import type { CondicionClimatica, Pronostico, PronosticoDiario } from "@/lib/types";
@@ -76,19 +77,10 @@ function TarjetaDia({ dia, i }: { dia: PronosticoDiario; i: number }) {
         <span className="font-mono text-xs text-ink-600">/ {dia.tempMinC?.toFixed(0) ?? "–"}°</span>
       </div>
       <div className="space-y-0.5 font-mono text-[11px] text-ink-600">
-        <p>Lluvia {dia.precipitacionMm.toFixed(0)}mm ({dia.probabilidadLluviaPct?.toFixed(0) ?? "–"}%)</p>
+        <p>Lluvia {mmDelDia(dia.precipitacionMm)} ({dia.probabilidadLluviaPct?.toFixed(0) ?? "–"}%)</p>
         <p>Viento {dia.vientoMaxKmh?.toFixed(0) ?? "–"} km/h</p>
         <p>Humedad {dia.humedadMediaPct?.toFixed(0) ?? "–"}%</p>
       </div>
-      {dia.impactos.length > 0 && (
-        <div className="flex flex-col gap-1 border-t border-paper-300 pt-1.5">
-          {dia.impactos.map((impacto) => (
-            <span key={impacto} className="rounded-md bg-clay-100 px-1.5 py-1 text-[10px] leading-tight text-clay-600">
-              {impacto}
-            </span>
-          ))}
-        </div>
-      )}
     </motion.div>
   );
 }

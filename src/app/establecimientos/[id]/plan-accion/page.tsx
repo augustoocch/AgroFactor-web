@@ -55,7 +55,7 @@ export default function PlanAccionPage({ params }: PageProps<"/establecimientos/
       <EncabezadoPantalla
         segmento="plan-accion"
         titulo="Plan de acción"
-        descripcion="Si hay que proteger cosas antes de que llegue el agua, no se puede con todo a la vez. Esta lista ordena tus activos por cuánto conviene atender cada uno primero."
+        descripcion="Si hay que proteger cosas antes de que llegue el agua, no se puede con todo a la vez. Esta lista ordena tus activos por cuánto conviene atender cada uno primero, con la plata en riesgo de cada uno."
         ayuda={
           <InfoAside titulo="Cómo leer esta lista" etiqueta="Cómo se arma el orden">
             <p>
@@ -102,10 +102,11 @@ export default function PlanAccionPage({ params }: PageProps<"/establecimientos/
           <div className="mb-8 flex flex-wrap items-end gap-x-12 gap-y-4">
             {total > 0 && (
               <div className="border-l-2 border-clay-500 pl-4">
+                <p className="text-xs font-medium uppercase tracking-[0.08em] text-ink-600">Plata en riesgo</p>
                 <p className="font-display text-3xl font-medium tabular-nums text-ink-950">
                   USD {Math.round(total).toLocaleString("es-AR")}
                 </p>
-                <p className="text-sm text-ink-600">en riesgo, sumando todos los activos</p>
+                <p className="text-sm text-ink-600">sumando todos los activos</p>
               </div>
             )}
             <p className="text-sm text-ink-600">
@@ -162,7 +163,7 @@ function ItemPlan({ item, explicacion }: { item: AccionRecomendada; explicacion:
             {/* La plata en riesgo reemplaza al score 0-1, que solo sirve para ordenar. */}
             {item.valorEnRiesgo != null && (
               <span className={`font-mono text-sm tabular-nums ${esPrincipal ? "font-medium text-clay-600" : "text-ink-700"}`}>
-                USD {Math.round(item.valorEnRiesgo).toLocaleString("es-AR")} en riesgo
+                Plata en riesgo: USD {Math.round(item.valorEnRiesgo).toLocaleString("es-AR")}
               </span>
             )}
           </div>

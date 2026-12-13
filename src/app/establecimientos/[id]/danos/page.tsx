@@ -29,7 +29,7 @@ export default function DanosPage({ params }: PageProps<"/establecimientos/[id]/
             </p>
             <p>
               El porcentaje que declares acá va al informe de emergencia y queda como respaldo de la declaración jurada
-              que se presenta ante la autoridad provincial. También es la base del informe de impacto económico.
+              que se presenta ante la autoridad provincial. También es la base del informe de cuánto se perdió.
             </p>
             <p>
               Si declarás daño sobre un lote donde el sistema no registró agua, el informe lo marca. No bloquea nada: es
@@ -39,7 +39,7 @@ export default function DanosPage({ params }: PageProps<"/establecimientos/[id]/
         }
         acciones={
           <Link href={rutaDe(id, "impacto")} className={enlace}>
-            Siguiente: impacto económico
+            Siguiente: cuánto se perdió
           </Link>
         }
       />

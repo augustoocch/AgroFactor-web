@@ -22,9 +22,21 @@ const jetbrainsMono = JetBrains_Mono({
   weight: ["400", "500"],
 });
 
+const TITULO = "AgroFactor · Riesgo de anegamiento por lote";
+const DESCRIPCION = "Qué lote se anega, cuánto cuesta y qué proteger primero. Riesgo de anegamiento y plan de acción priorizado para establecimientos agropecuarios.";
+
 export const metadata: Metadata = {
-  title: "AgroFactor",
-  description: "Riesgo de anegamiento y plan de accion priorizado para establecimientos agropecuarios",
+  metadataBase: new URL("https://agrofactor.com.ar"),
+  title: { default: TITULO, template: "%s · AgroFactor" },
+  description: DESCRIPCION,
+  openGraph: {
+    title: TITULO,
+    description: DESCRIPCION,
+    siteName: "AgroFactor",
+    locale: "es_AR",
+    type: "website",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

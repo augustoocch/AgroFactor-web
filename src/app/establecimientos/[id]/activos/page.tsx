@@ -3,9 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { use, useState } from "react";
+import { Suspense, use, useState } from "react";
 import { ConfirmarBorrado } from "@/components/ConfirmarBorrado";
 import { EncabezadoPantalla } from "@/components/EncabezadoPantalla";
+import { RecorridoAlta } from "@/components/RecorridoAlta";
 import { api, clasificarError } from "@/lib/api";
 import { boton, enlace } from "@/lib/estilos";
 import { rutaDe } from "@/lib/navegacion";
@@ -31,12 +32,13 @@ export default function ActivosPage({ params }: PageProps<"/establecimientos/[id
   const queryClient = useQueryClient();
   const { notificar } = useToast();
   const [aBorrar, setABorrar] = useState<Activo | null>(null);
+  const [loteElegido, setLoteElegido] = useState("");
 
   const { data: activos = [], isLoading } = useQuery({
     queryKey: ["activos", id],
     queryFn: () => api.get<Activo[]>(`/establecimientos/${id}/activos`),
   });
-  const { data: lotes = [] } = useQuery({
+  const { data: lotes = [], isLoading: cargandoLotes } = useQuery({
     queryKey: ["lotes", id],
     queryFn: () => api.get<Lote[]>(`/establecimientos/${id}/lotes`),
   });
@@ -54,6 +56,11 @@ export default function ActivosPage({ params }: PageProps<"/establecimientos/[id
       notificar(tipo, mensaje);
     },
   });
+
+  // Con un solo lote no hay nada que elegir: ya queda seleccionado.
+  const loteDestino = loteElegido || lotes[0]?.id || "";
+  const irAlMapaParaUbicar = (loteId: string) =>
+    router.push(`${rutaDe(id, "lotes")}/${encodeURIComponent(loteId)}/mapa?dibujar=activo`);
 
   const total = activos.reduce((acc, a) => acc + a.valorEstimado, 0);
   const grupos = [
@@ -73,7 +80,7 @@ export default function ActivosPage({ params }: PageProps<"/establecimientos/[id
               <span className="whitespace-nowrap">Agregar en</span>
               <select
                 defaultValue=""
-                onChange={(e) => e.target.value && router.push(`${rutaDe(id, "lotes")}/${e.target.value}/mapa`)}
+                onChange={(e) => e.target.value && irAlMapaParaUbicar(e.target.value)}
                 className="rounded-full border border-brand-500 bg-paper-50 px-3 py-2 text-sm font-medium text-brand-700 outline-none"
               >
                 <option value="" disabled>
@@ -90,17 +97,49 @@ export default function ActivosPage({ params }: PageProps<"/establecimientos/[id
         }
       />
 
-      {isLoading && <p className="text-sm text-ink-600">Cargando...</p>}
+      <Suspense fallback={null}>
+        <RecorridoAlta establecimientoId={id} paso={3} puedeAvanzar={activos.length > 0} />
+      </Suspense>
 
-      {!isLoading && activos.length === 0 && (
+      {(isLoading || cargandoLotes) && <p className="text-sm text-ink-600">Cargando...</p>}
+
+      {!isLoading && !cargandoLotes && activos.length === 0 && (
         <div className="rounded-xl border border-dashed border-paper-300 px-6 py-10 text-center">
           <p className="font-display text-lg text-ink-950">Todavía no hay activos</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-ink-600">
-            Entrá a un lote, pasá a “Mapa y contenido” y usá “+ Activo” para marcar dónde está.
-          </p>
-          <Link href={rutaDe(id, "lotes")} className={`${boton.secundario} mt-4`}>
-            Ir a lotes
-          </Link>
+          {lotes.length > 0 ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (loteDestino) irAlMapaParaUbicar(loteDestino);
+              }}
+              className="mx-auto mt-3 flex max-w-md flex-wrap items-end justify-center gap-3"
+            >
+              <label className="text-left text-sm text-ink-700">
+                <span className="block">Lote</span>
+                <select
+                  value={loteDestino}
+                  onChange={(e) => setLoteElegido(e.target.value)}
+                  className="mt-1 rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm outline-none focus:border-brand-500"
+                >
+                  {lotes.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.nombre}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="submit" className={boton.primario}>
+                Ubicar en el mapa
+              </button>
+            </form>
+          ) : (
+            <>
+              <p className="mx-auto mt-1 max-w-md text-sm text-ink-600">Primero dibujá un lote para poder ubicar sus activos.</p>
+              <Link href={rutaDe(id, "lotes")} className={`${boton.secundario} mt-4`}>
+                Ir a lotes
+              </Link>
+            </>
+          )}
         </div>
       )}
 

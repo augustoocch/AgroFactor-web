@@ -3,6 +3,7 @@
 import { Icono } from "@/components/Icono";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
+import { Tooltip } from "@/components/Tooltip";
 import { api, clasificarError } from "@/lib/api";
 import { useToast } from "@/lib/toast-context";
 import { BadgeOrigenItem } from "@/components/BadgeOrigenItem";
@@ -295,15 +296,16 @@ function FilaItemImpacto({
             </button>
           )}
           {!soloLectura && !cambio && (
-            <button
-              onClick={() => eliminar.mutate()}
-              disabled={eliminar.isPending}
-              aria-label="Borrar fila"
-              title="Borrar fila"
-              className="rounded-full border border-paper-300 px-2 py-0.5 text-[11px] text-ink-500 transition-colors hover:border-risk-alto hover:text-risk-alto disabled:opacity-50"
-            >
-              <Icono nombre="cerrar" className="h-3 w-3" />
-            </button>
+            <Tooltip texto="Borrar fila" subrayado={false} enfocable={false} alineacion="derecha">
+              <button
+                onClick={() => eliminar.mutate()}
+                disabled={eliminar.isPending}
+                aria-label="Borrar fila"
+                className="rounded-full border border-paper-300 px-2 py-0.5 text-[11px] text-ink-500 transition-colors hover:border-risk-alto hover:text-risk-alto disabled:opacity-50"
+              >
+                <Icono nombre="cerrar" className="h-3 w-3" />
+              </button>
+            </Tooltip>
           )}
         </td>
       </tr>
