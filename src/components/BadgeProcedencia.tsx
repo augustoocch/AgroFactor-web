@@ -1,3 +1,4 @@
+import { Tooltip } from "@/components/Tooltip";
 import type { AntiguedadDato, ProcedenciaDato } from "@/lib/types";
 
 const ETIQUETA_PROCEDENCIA: Record<ProcedenciaDato, string> = {
@@ -19,17 +20,18 @@ const CLASE_PROCEDENCIA: Record<ProcedenciaDato, string> = {
 };
 
 export function BadgeProcedencia({ procedencia }: { procedencia: ProcedenciaDato }) {
+  const ayuda =
+    procedencia === "SUPUESTO_REGIONAL"
+      ? "No se midió el suelo de este sector: se asume grupo hidrológico D, el de los suelos sódicos dominantes de la Pampa Deprimida."
+      : `Origen del dato: ${ETIQUETA_PROCEDENCIA[procedencia]}`;
   return (
-    <span
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] leading-none ${CLASE_PROCEDENCIA[procedencia]}`}
-      title={
-        procedencia === "SUPUESTO_REGIONAL"
-          ? "No se midió el suelo de este sector: se asume grupo hidrológico D, el de los suelos sódicos dominantes de la Pampa Deprimida."
-          : `Origen del dato: ${ETIQUETA_PROCEDENCIA[procedencia]}`
-      }
-    >
-      {ETIQUETA_PROCEDENCIA[procedencia]}
-    </span>
+    <Tooltip texto={ayuda} subrayado={false}>
+      <span
+        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] leading-none ${CLASE_PROCEDENCIA[procedencia]}`}
+      >
+        {ETIQUETA_PROCEDENCIA[procedencia]}
+      </span>
+    </Tooltip>
   );
 }
 

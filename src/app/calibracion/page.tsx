@@ -8,7 +8,18 @@ import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/lib/toast-context";
 import { boton, tarjeta } from "@/lib/estilos";
 import { EncabezadoPantalla, TituloSeccion } from "@/components/EncabezadoPantalla";
-import type { CorridaCalibracion, FactoresCalibracion, PesosSugeridos, ResultadoLoteCalibracion, ResumenCalibracion } from "@/lib/types";
+import { ComparacionModelo } from "@/components/ComparacionModelo";
+import { fechaCorta } from "@/components/SerieAnegamiento2025";
+import type {
+  CorridaCalibracion,
+  Establecimiento,
+  FactoresCalibracion,
+  Lote,
+  PesosSugeridos,
+  Reproduccion2025,
+  ResultadoLoteCalibracion,
+  ResumenCalibracion,
+} from "@/lib/types";
 
 const MapaCalibracion = dynamic(() => import("@/components/MapaCalibracion").then((m) => m.MapaCalibracion), {
   ssr: false,
@@ -94,7 +105,7 @@ export default function CalibracionPage() {
   });
 
   if (sesion && !sesion.adminPlataforma) {
-    return <p className="text-ink-600">El sandbox de calibración es solo para administradores de la plataforma.</p>;
+    return <p className="text-ink-600">El sandbox de calibración es solo para el equipo AgroFactor.</p>;
   }
 
   const hayEnCurso = corridas.some((c) => EN_CURSO.has(c.estado));
@@ -204,7 +215,103 @@ export default function CalibracionPage() {
           <TablaLotes resultados={detalle.resultados} />
         </>
       )}
+
+      <BacktestCampoReal />
     </div>
+  );
+}
+
+/**
+ * Backtest sobre un campo real: la simulacion del modelo contra lo que vio el satelite en una
+ * pasada, con la lluvia y el suelo registrados. Antes vivia en la pantalla del productor; es una
+ * herramienta del equipo para saber que tan bien reproduce el modelo lo que paso.
+ */
+function BacktestCampoReal() {
+  const { sesion } = useAuth();
+  const [campoId, setCampoId] = useState("");
+  const [fechaElegida, setFechaElegida] = useState<string | null>(null);
+
+  const { data: campos = [] } = useQuery({
+    queryKey: ["establecimientos"],
+    queryFn: () => api.get<Establecimiento[]>("/establecimientos"),
+    enabled: !!sesion?.adminPlataforma,
+  });
+
+  const { data: historia, isLoading, error } = useQuery({
+    queryKey: ["reproduccion-2025", campoId],
+    queryFn: () => api.get<Reproduccion2025>(`/establecimientos/${encodeURIComponent(campoId)}/reproduccion-2025`),
+    enabled: !!campoId,
+    staleTime: Infinity,
+    retry: false,
+  });
+  const { data: lotes = [] } = useQuery({
+    queryKey: ["lotes", campoId],
+    queryFn: () => api.get<Lote[]>(`/establecimientos/${encodeURIComponent(campoId)}/lotes`),
+    enabled: !!campoId,
+  });
+
+  const disponible = historia?.disponible ? historia : null;
+  const fecha = fechaElegida ?? disponible?.resumen.fechaMax ?? null;
+  const escena = disponible?.serie.find((s) => s.fecha === fecha) ?? null;
+
+  return (
+    <section className="space-y-4">
+      <TituloSeccion
+        titulo="Backtest sobre un campo real"
+        descripcion="Elegí un campo y una pasada del satélite: se corre la simulación con la lluvia y el suelo de esos días y se compara con el agua que se vio. Solo aparecen los campos a los que tu usuario tiene acceso."
+      />
+      <div className="flex flex-wrap items-end gap-4">
+        <label className="text-sm text-ink-700">
+          Campo
+          <select
+            value={campoId}
+            onChange={(e) => {
+              setCampoId(e.target.value);
+              setFechaElegida(null);
+            }}
+            className="mt-1 block rounded-lg border border-paper-300 bg-paper-50 px-3 py-2"
+          >
+            <option value="">Elegí un campo</option>
+            {campos.map((c) => (
+              <option key={c.id} value={c.id}>{c.nombre}</option>
+            ))}
+          </select>
+        </label>
+        {disponible && (
+          <label className="text-sm text-ink-700">
+            Pasada del satélite
+            <select
+              value={fecha ?? ""}
+              onChange={(e) => setFechaElegida(e.target.value)}
+              className="mt-1 block rounded-lg border border-paper-300 bg-paper-50 px-3 py-2"
+            >
+              {disponible.serie.map((s) => (
+                <option key={s.fecha} value={s.fecha}>
+                  {fechaCorta(s.fecha)}{s.fecha === disponible.resumen.fechaMax ? " (pico)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+
+      {campoId && isLoading && <p className="text-sm text-ink-600">Bajando las fotos del satélite de ese campo…</p>}
+      {campoId && error && <p className="text-sm text-ink-800">{clasificarError(error).mensaje}</p>}
+      {historia && !historia.disponible && <p className="text-sm text-ink-800">{historia.motivoNoDisponible}</p>}
+
+      {disponible && escena && fecha && (
+        <ComparacionModelo
+          key={`${campoId}-${fecha}`}
+          establecimientoId={campoId}
+          fecha={fecha}
+          escena={escena}
+          superficieHa={disponible.resumen.superficieHa}
+          nombres={Object.fromEntries(disponible.lotes.map((l) => [l.loteId, l.nombre ?? "Lote"]))}
+          lotes={lotes}
+          bounds={disponible.bounds}
+        />
+      )}
+    </section>
   );
 }
 

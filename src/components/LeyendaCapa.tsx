@@ -5,8 +5,8 @@ import type { CapaMeteorologica, RegimenResolucion } from "@/lib/types";
 
 /** Como se llama cada horizonte en la cabeza del productor, no en la del modelo. */
 const ORIGEN: Record<CapaMeteorologica["horizonte"], string> = {
-  OBSERVACION: "Observacion satelital de las ultimas horas",
-  PRONOSTICO: "Pronostico de modelo",
+  OBSERVACION: "Observación satelital de las últimas horas",
+  PRONOSTICO: "Pronóstico de modelo",
   MODELO_TERRENO: "Modelo hidrologico sobre el terreno real",
 };
 

@@ -14,8 +14,8 @@ import { AuthShowcase } from "@/components/AuthShowcase";
 import type { AuthResponse } from "@/lib/types";
 
 const schema = z.object({
-  email: z.string().email("Email invalido"),
-  password: z.string().min(1, "Ingresa tu contrasena"),
+  email: z.string().min(1, "Ingresá tu email").email("Email inválido"),
+  password: z.string().min(1, "Ingresá tu contraseña"),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -40,7 +40,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       iniciarSesion(auth);
       router.replace(tokenInvitacion ? `/invitaciones/${tokenInvitacion}` : "/establecimientos");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "No se pudo iniciar sesion");
+      setError(e instanceof ApiError ? e.message : "No se pudo iniciar sesión");
     }
   };
 
@@ -63,11 +63,11 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           </div>
 
           <div>
-            <h1 className="font-display text-2xl font-medium text-ink-950">Iniciar sesion</h1>
-            <p className="mt-1 text-sm text-ink-600">Accede con tu email y contrasena.</p>
+            <h1 className="font-display text-2xl font-medium text-ink-950">Iniciar sesión</h1>
+            <p className="mt-1 text-sm text-ink-600">Accedé con tu email y contraseña.</p>
           </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-ink-800">Email</label>
               <input
@@ -79,7 +79,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-ink-800">Contrasena</label>
+              <label className="block text-sm font-medium text-ink-800">Contraseña</label>
               <input
                 type="password"
                 className="mt-1.5 w-full rounded-lg border border-paper-300 bg-paper-50 px-3.5 py-2.5 text-sm text-ink-950 outline-none transition-colors focus:border-brand-500"
@@ -100,7 +100,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           </form>
 
           <p className="text-center text-sm text-ink-600">
-            No tenes cuenta?{" "}
+            ¿No tenés cuenta?{" "}
             <Link href={tokenInvitacion ? `/register?invitacion=${tokenInvitacion}` : "/register"} className="font-medium text-brand-700 underline underline-offset-2">
               Registrate
             </Link>

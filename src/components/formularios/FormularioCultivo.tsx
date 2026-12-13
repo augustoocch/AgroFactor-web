@@ -130,7 +130,7 @@ export function FormularioCultivo({
   return (
     <FormularioPaginado
       titulo={esEdicion ? "Editar zona de cultivo" : "Nueva zona de cultivo"}
-      subtitulo="Lo del primer paso alimenta el analisis de riesgo. Lo demas es la ficha que pide un peritaje y se puede completar despues."
+      subtitulo="Lo del primer paso alimenta el análisis de riesgo. Lo demás es la ficha que pide un peritaje y se puede completar después."
       volverA={volverA}
       pasoActivo={paso}
       onPaso={setPaso}
@@ -139,8 +139,8 @@ export function FormularioCultivo({
       etiquetaGuardar={esEdicion ? "Guardar cambios" : "Guardar cultivo"}
       pasos={[
         {
-          titulo: "Identificacion",
-          descripcion: "Que se sembro y cuando. Con esto el sistema deriva el margen de accion y el consumo de agua.",
+          titulo: "Identificación",
+          descripcion: "Qué se sembró y cuándo. Con esto el sistema deriva el margen de acción y el consumo de agua.",
           obligatorio: true,
           completo: identificacionCompleta,
           contenido: (
@@ -162,7 +162,7 @@ export function FormularioCultivo({
                 {cultivoElegido && (
                   <p className="mt-1 text-[11px] leading-tight text-ink-600">
                     {ETIQUETA_TOLERANCIA[cultivoElegido.toleranciaAnegamiento]} · resiste unos{" "}
-                    {cultivoElegido.diasToleranciaAnegamiento} dias con agua encima.
+                    {cultivoElegido.diasToleranciaAnegamiento} días con agua encima.
                   </p>
                 )}
               </Campo>
@@ -170,8 +170,8 @@ export function FormularioCultivo({
               {esOtro && (
                 <div className="space-y-3 rounded-xl border border-clay-500/40 bg-clay-100 p-3">
                   <p className="text-[11px] leading-tight text-clay-600">
-                    Al estar fuera del catalogo no podemos calcular el margen de accion ni ajustar el consumo de agua
-                    del cultivo. Se guarda igual, pero sin ese analisis.
+                    Al estar fuera del catálogo no podemos calcular el margen de acción ni ajustar el consumo de agua
+                    del cultivo. Se guarda igual, pero sin ese análisis.
                   </p>
                   <input
                     value={campos.tipoCultivoLibre}
@@ -274,16 +274,16 @@ export function FormularioCultivo({
                   onChange={editar("rendimientoEsperadoQqHa")}
                 />
                 <Texto
-                  etiqueta="Rendimiento historico (qq/ha)"
-                  ayuda="Sin historico la aseguradora discute el esperado declarado."
+                  etiqueta="Rendimiento histórico (qq/ha)"
+                  ayuda="Sin histórico la aseguradora discute el esperado declarado."
                   tipo="number"
                   valor={ficha.rendimientoHistoricoQqHa}
                   onChange={editar("rendimientoHistoricoQqHa")}
                 />
                 <Opciones
-                  etiqueta="Condicion sanitaria"
+                  etiqueta="Condición sanitaria"
                   valor={ficha.condicionSanitaria}
-                  opciones={["Sana", "Presion de malezas", "Presion de enfermedad", "Presion de plagas", "Dano previo"]}
+                  opciones={["Sana", "Presión de malezas", "Presión de enfermedad", "Presión de plagas", "Daño previo"]}
                   onChange={editar("condicionSanitaria")}
                 />
                 <Texto
@@ -296,7 +296,7 @@ export function FormularioCultivo({
               </div>
 
               <Texto
-                etiqueta="Costo de implantacion (ARS)"
+                etiqueta="Costo de implantación (ARS)"
                 ayuda="Lo ya invertido: es lo que se pierde si el cultivo no llega a cosecha."
                 tipo="number"
                 valor={ficha.costoImplantacionArs}

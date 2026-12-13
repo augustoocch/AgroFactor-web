@@ -4,50 +4,37 @@ import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { InfoModal } from "@/components/InfoModal";
-import { api } from "@/lib/api";
-import type { DiaAnalizado, Lote, PronosticoDiaADia as Datos } from "@/lib/types";
+import { opcionesPronosticoCampo, opcionesPronosticoLote } from "@/lib/hooks";
+import { diaLargo } from "@/lib/panorama";
+import {
+  aguaDelDia,
+  ETIQUETA_NIVEL,
+  fraseDelDia,
+  mmDelDia,
+  nivelDelDia,
+  probabilidadEnPalabras,
+  SUELO_EN_PALABRAS,
+  type NivelDelDia,
+} from "@/lib/pronostico-frases";
+import type { DiaAnalizado, Lote } from "@/lib/types";
 
 const MapaIsobandas = dynamic(() => import("@/components/MapaIsobandas").then((m) => m.MapaIsobandas), {
   ssr: false,
 });
 
-const DIA_SEMANA = ["dom", "lun", "mar", "mie", "jue", "vie", "sab"];
-
-function etiquetaFecha(iso: string): { dia: string; fecha: string } {
-  // Se parsea a mano: `new Date("2026-09-07")` se interpreta como UTC y en Argentina cae un dia antes.
-  const [a, m, d] = iso.split("-").map(Number);
-  const fecha = new Date(a, m - 1, d);
-  return { dia: DIA_SEMANA[fecha.getDay()], fecha: `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}` };
-}
-
-/**
- * Estado del suelo en palabras. El metodo SCS-CN lo nombra I, II y III, pero esos numeros
- * romanos no le dicen nada a nadie que no conozca el metodo, y son justo el dato que explica
- * por que la misma lluvia un dia anega y otro no.
- */
-const SUELO_EN_PALABRAS: Record<string, string> = {
-  I: "seco",
-  II: "normal",
-  III: "saturado",
+const COLOR_NIVEL: Record<NivelDelDia, string> = {
+  alto: "var(--color-risk-alto)",
+  medio: "var(--color-risk-medio)",
+  bajo: "var(--color-clay-500)",
+  sin: "var(--color-ink-400)",
 };
 
-/**
- * Color segun la lamina que el modelo predice, no segun los mm que caen: 40 mm sobre suelo
- * saturado anegan y sobre suelo seco infiltran.
- */
-function colorDeDia(dia: DiaAnalizado): string {
-  if (dia.laminaMaximaMm >= 100) return "var(--color-risk-alto)";
-  if (dia.laminaMaximaMm >= 30) return "var(--color-risk-medio)";
-  if (dia.laminaMaximaMm > 0) return "var(--color-clay-500)";
-  return "var(--color-ink-400)";
-}
-
-/** Cuanta agua quedaria en superficie, en la unidad en que se lee facil. */
-function aguaDelDia(dia: DiaAnalizado): string {
-  if (dia.laminaMaximaMm <= 0) return "no queda";
-  if (dia.laminaMaximaMm < 10) return `${dia.laminaMaximaMm.toFixed(0)} mm`;
-  return `${(dia.laminaMaximaMm / 10).toFixed(0)} cm`;
-}
+const SIMBOLO_NIVEL: Record<NivelDelDia, string> = {
+  alto: "▲",
+  medio: "◆",
+  bajo: "●",
+  sin: "○",
+};
 
 /**
  * Por que ese dia no tiene manchas en el mapa. Son dos causas distintas y confundirlas hace
@@ -55,10 +42,10 @@ function aguaDelDia(dia: DiaAnalizado): string {
  */
 function motivoSinBandas(dia: DiaAnalizado): string {
   if (dia.precipitacionMm <= 0) {
-    return "No se espera lluvia este dia, asi que no hay agua que se acumule.";
+    return "No se espera lluvia este día, así que no hay agua que se acumule.";
   }
   return (
-    `Se esperan ${dia.precipitacionMm.toFixed(1)} mm, pero el suelo llega ` +
+    `Se esperan ${mmDelDia(dia.precipitacionMm)}, pero el suelo llega ` +
     `${SUELO_EN_PALABRAS[dia.condicionHumedadAntecedente] ?? "sin saturar"} y los absorbe: no queda agua en superficie.`
   );
 }
@@ -69,25 +56,13 @@ function motivoSinBandas(dia: DiaAnalizado): string {
  */
 function resumenDelDia(dia: DiaAnalizado): string {
   if (dia.precipitacionMm <= 0) return "No se espera lluvia, así que no hay agua que se acumule.";
-  const prob = dia.probabilidadLluviaPct != null ? ` (${dia.probabilidadLluviaPct.toFixed(0)}% de probabilidad)` : "";
+  const prob = dia.probabilidadLluviaPct != null ? ` (${probabilidadEnPalabras(dia.probabilidadLluviaPct)})` : "";
   const suelo = SUELO_EN_PALABRAS[dia.condicionHumedadAntecedente] ?? "sin dato de humedad";
-  const lluvia = `Se esperan ${dia.precipitacionMm.toFixed(0)} mm${prob} y el suelo llega ${suelo}.`;
+  const lluvia = `Se esperan ${mmDelDia(dia.precipitacionMm)}${prob} y el suelo llega ${suelo}.`;
   if (dia.laminaMaximaMm <= 0) return `${lluvia} El suelo los absorbe: no queda agua en superficie.`;
   return (
     `${lluvia} Quedaría hasta ${aguaDelDia(dia)} de agua sobre el ${dia.superficieAnegadaPct.toFixed(0)}% ` +
     `de la superficie, con el momento más alto a las ${dia.horaPico} horas.`
-  );
-}
-
-/** Fila etiquetada dentro del boton de un dia: sin la etiqueta el numero no se entiende. */
-function Dato({ etiqueta, valor, resaltado }: { etiqueta: string; valor: string; resaltado?: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-1.5">
-      <span className="text-[10px] text-ink-600">{etiqueta}</span>
-      <span className="font-mono text-[11px]" style={resaltado ? { color: resaltado } : undefined}>
-        {valor}
-      </span>
-    </div>
   );
 }
 
@@ -129,17 +104,9 @@ interface Props {
 export function PronosticoDiaADia({ loteId, establecimientoId, lotes, dias = 7 }: Props) {
   const [indice, setIndice] = useState(0);
 
-  const ruta = loteId
-    ? `/lotes/${loteId}/pronostico/dia-a-dia?dias=${dias}`
-    : `/establecimientos/${establecimientoId}/meteorologia/dia-a-dia?dias=${dias}`;
-
-  const { data, isPending, isError } = useQuery({
-    queryKey: ["pronostico-dia-a-dia", loteId ?? establecimientoId, dias],
-    queryFn: () => api.get<Datos>(ruta),
-    // El pronostico se actualiza cada pocas horas y detras hay una corrida hidrologica por dia:
-    // no tiene sentido recalcularlo al volver a la pantalla.
-    staleTime: 30 * 60 * 1000,
-  });
+  const { data, isPending, isError } = useQuery(
+    loteId ? opcionesPronosticoLote(loteId, dias) : opcionesPronosticoCampo(establecimientoId ?? "", dias),
+  );
 
   if (isPending) {
     return (
@@ -157,7 +124,7 @@ export function PronosticoDiaADia({ loteId, establecimientoId, lotes, dias = 7 }
   if (isError || !data?.disponible) {
     return (
       <p className="rounded-2xl border border-dashed border-paper-300 p-6 text-center text-sm text-ink-600">
-        {data?.motivoNoDisponible ?? "No se pudo calcular el pronostico dia a dia."}
+        {data?.motivoNoDisponible ?? "No se pudo calcular el pronóstico día a día."}
       </p>
     );
   }
@@ -166,38 +133,34 @@ export function PronosticoDiaADia({ loteId, establecimientoId, lotes, dias = 7 }
 
   return (
     <div className="space-y-3">
-      {/* Cada valor va con su etiqueta. Antes decia "0.0 mm / 0% · I / sin agua": el numero
-          romano no lo entendia nadie, y "sin agua" no aclaraba si faltaba el dato o si el
-          resultado era que no se acumulaba. */}
-      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-7">
+      {/* Una fila por dia, en una frase: antes eran cuatro filas de letra chica por tarjeta. El nivel
+          va con texto y simbolo, no solo con color. */}
+      <ul className="space-y-1.5">
         {data.dias.map((d, i) => {
-          const { dia: nombre, fecha } = etiquetaFecha(d.fecha);
+          const nivel = nivelDelDia(d);
           const activo = i === indice;
           return (
-            <button
-              key={d.fecha}
-              onClick={() => setIndice(i)}
-              className={`space-y-0.5 rounded-xl border px-2.5 py-2 text-left transition-colors ${
-                activo ? "border-brand-500 bg-brand-100" : "border-paper-300 bg-paper-50 hover:border-brand-500"
-              }`}
-            >
-              <p className="mb-1 text-[11px] font-medium text-ink-900">
-                {nombre} {fecha}
-              </p>
-              <Dato
-                etiqueta="Lluvia"
-                valor={d.precipitacionMm > 0 ? `${d.precipitacionMm.toFixed(1)} mm` : "—"}
-              />
-              <Dato
-                etiqueta="Probab."
-                valor={d.probabilidadLluviaPct != null ? `${d.probabilidadLluviaPct.toFixed(0)}%` : "—"}
-              />
-              <Dato etiqueta="Suelo" valor={SUELO_EN_PALABRAS[d.condicionHumedadAntecedente] ?? "—"} />
-              <Dato etiqueta="Agua" valor={aguaDelDia(d)} resaltado={colorDeDia(d)} />
-            </button>
+            <li key={d.fecha}>
+              <button
+                onClick={() => setIndice(i)}
+                aria-pressed={activo}
+                className={`flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-3 py-2 text-left text-sm text-ink-900 transition-colors ${
+                  activo ? "border-brand-500 bg-brand-100" : "border-paper-300 bg-paper-50 hover:border-brand-500"
+                }`}
+              >
+                <span
+                  className="inline-flex w-28 shrink-0 items-center gap-1.5 text-xs font-medium"
+                  style={{ color: COLOR_NIVEL[nivel] }}
+                >
+                  <span aria-hidden="true">{SIMBOLO_NIVEL[nivel]}</span>
+                  {ETIQUETA_NIVEL[nivel]}
+                </span>
+                <span className="min-w-0 flex-1">{fraseDelDia(d)}</span>
+              </button>
+            </li>
           );
         })}
-      </div>
+      </ul>
 
       <MapaIsobandas lotes={lotes} bandas={dia.bandas} unidad="mm" motivoSinBandas={motivoSinBandas(dia)} />
 
@@ -206,19 +169,9 @@ export function PronosticoDiaADia({ loteId, establecimientoId, lotes, dias = 7 }
           que quiere auditarla; antes eran diecisiete casilleros abiertos para todo el mundo. */}
       <div className="rounded-xl border border-paper-300 bg-paper-50 p-4">
         <p className="text-xs font-medium uppercase tracking-[0.08em] text-brand-600">
-          {etiquetaFecha(dia.fecha).dia} {etiquetaFecha(dia.fecha).fecha}
+          {diaLargo(dia.fecha)}
         </p>
         <p className="mt-1 max-w-3xl text-[0.95rem] leading-relaxed text-ink-900">{resumenDelDia(dia)}</p>
-
-        {dia.impactos.length > 0 && (
-          <ul className="mt-3 flex flex-wrap gap-1.5">
-            {dia.impactos.map((i) => (
-              <li key={i} className="rounded-full bg-clay-100 px-2.5 py-0.5 text-xs text-clay-600">
-                {i}
-              </li>
-            ))}
-          </ul>
-        )}
 
         <details className="group mt-4 border-t border-paper-200 pt-3">
           <summary className="cursor-pointer list-none text-sm font-medium text-brand-700 [&::-webkit-details-marker]:hidden">
@@ -228,7 +181,7 @@ export function PronosticoDiaADia({ loteId, establecimientoId, lotes, dias = 7 }
           <div className="mt-3 space-y-2">
             <p className="text-[11px] font-medium uppercase tracking-wide text-ink-600">Tiempo</p>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
-              <Celda etiqueta="Lluvia" valor={dia.precipitacionMm.toFixed(1)} unidad=" mm" />
+              <Celda etiqueta="Lluvia" valor={mmDelDia(dia.precipitacionMm)} />
               <Celda
                 etiqueta="Probabilidad"
                 valor={dia.probabilidadLluviaPct?.toFixed(0) ?? null}
@@ -254,19 +207,18 @@ export function PronosticoDiaADia({ loteId, establecimientoId, lotes, dias = 7 }
 
             <p className="pt-1 text-[11px] font-medium uppercase tracking-wide text-ink-600">Suelo y agua</p>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
-              <Celda etiqueta="Lluvia previa 5d" valor={dia.lluviaPrevia5DiasMm.toFixed(1)} unidad=" mm" />
+              <Celda etiqueta="Lluvia de los 5 días anteriores" valor={mmDelDia(dia.lluviaPrevia5DiasMm)} />
               <Celda
                 etiqueta="Suelo al llegar"
                 valor={SUELO_EN_PALABRAS[dia.condicionHumedadAntecedente] ?? dia.condicionHumedadAntecedente}
               />
-              <Celda etiqueta="Lámina máxima" valor={(dia.laminaMaximaMm / 10).toFixed(1)} unidad=" cm" />
+              <Celda etiqueta="Agua máxima" valor={aguaDelDia(dia)} />
               <Celda etiqueta="Superficie anegada" valor={dia.superficieAnegadaPct.toFixed(0)} unidad="%" />
               <Celda etiqueta="Pico" valor={dia.laminaMaximaMm > 0 ? `${dia.horaPico}` : null} unidad=" h" />
-              <Celda etiqueta="Infiltración" valor={dia.infiltracionMediaMm.toFixed(0)} unidad=" mm" />
-              <Celda etiqueta="Entra desde afuera" valor={dia.aporteExternoMm.toFixed(0)} unidad=" mm" />
-              <Celda etiqueta="Escurre fuera" valor={dia.escurrimientoFueraDelLoteMm.toFixed(0)} unidad=" mm" />
+              <Celda etiqueta="Agua que absorbe el suelo" valor={mmDelDia(dia.infiltracionMediaMm)} />
+              <Celda etiqueta="Entra desde afuera" valor={mmDelDia(dia.aporteExternoMm)} />
+              <Celda etiqueta="Escurre fuera" valor={mmDelDia(dia.escurrimientoFueraDelLoteMm)} />
             </div>
-            {data.celdaM && <p className="text-[11px] text-ink-500">Celda de cálculo: {data.celdaM} m.</p>}
           </div>
         </details>
       </div>

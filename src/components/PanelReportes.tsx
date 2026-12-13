@@ -2,12 +2,16 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
+import Link from "next/link";
 import { useState } from "react";
 import { api, clasificarError, descargarArchivo } from "@/lib/api";
-import { boton } from "@/lib/estilos";
+import { RequisitosInforme } from "@/components/RequisitosInforme";
+import { boton, enlace } from "@/lib/estilos";
 import { easeOutExpo } from "@/lib/motion";
+import { rutaDe } from "@/lib/navegacion";
+import { primerBloqueante, usePasosInforme } from "@/lib/pasos-informe";
 import { useToast } from "@/lib/toast-context";
-import type { InformeElegibilidad, Reporte } from "@/lib/types";
+import type { Reporte } from "@/lib/types";
 
 /** Los reportes institucionales que reutilizan el motor de riesgo/priorizacion ya calculado (caso Aguirre). */
 const ETIQUETA_TIPO: Record<string, string> = {
@@ -23,10 +27,8 @@ export function PanelReportes({ establecimientoId }: { establecimientoId: string
     queryKey: ["reportes", establecimientoId],
     queryFn: () => api.get<Reporte[]>(`/establecimientos/${establecimientoId}/reportes`),
   });
-  const { data: elegibilidad } = useQuery({
-    queryKey: ["reportes", establecimientoId, "elegibilidad"],
-    queryFn: () => api.get<InformeElegibilidad>(`/establecimientos/${establecimientoId}/reportes/emergencia-agropecuaria/elegibilidad`),
-  });
+  const pasos = usePasosInforme(establecimientoId);
+  const bloqueante = pasos ? primerBloqueante(pasos.requisitos) : null;
   const [ultimoReporte, setUltimoReporte] = useState<Reporte | null>(null);
 
   const descargar = async (reporte: Reporte) => {
@@ -64,22 +66,43 @@ export function PanelReportes({ establecimientoId }: { establecimientoId: string
             Documenta el daño declarado, su cálculo y el agua que registró el sistema, como evidencia para el trámite
             de la Ley 26.509.
           </p>
-          {elegibilidad && (
-            <p
-              className={`mt-3 text-sm ${elegibilidad.puedeGenerar ? "text-risk-bajo-ink" : "rounded-lg bg-paper-200/70 px-3 py-2 text-ink-700"}`}
-            >
-              {elegibilidad.motivo}
-            </p>
+          {pasos && <RequisitosInforme establecimientoId={establecimientoId} requisitos={pasos.requisitos} onReintentar={pasos.reintentarPlan} />}
+          {pasos?.motivoSinAgua && (
+            <details className="mt-3 text-sm text-ink-700">
+              <summary className="cursor-pointer text-brand-700">Por qué no se registró agua</summary>
+              <p className="mt-1.5 rounded-lg bg-paper-200/70 px-3 py-2">{pasos.motivoSinAgua}</p>
+            </details>
           )}
         </div>
-        <div className="flex items-start md:col-span-4 md:justify-end">
+        <div className="flex flex-col items-start gap-2 md:col-span-4 md:items-end">
           <button
             onClick={() => emergencia.mutate()}
-            disabled={emergencia.isPending || elegibilidad?.puedeGenerar === false}
+            disabled={emergencia.isPending || !pasos || bloqueante !== null}
             className={boton.primario}
           >
             {emergencia.isPending ? "Generando..." : "Generar y descargar"}
           </button>
+          {bloqueante && (
+            <p className="text-sm text-ink-700 md:text-right">
+              {bloqueante.resumenFalta}
+              {bloqueante.segmento && bloqueante.textoEnlace && (
+                <>
+                  {" — "}
+                  <Link href={rutaDe(establecimientoId, bloqueante.segmento)} className={enlace}>
+                    {bloqueante.textoEnlace}
+                  </Link>
+                </>
+              )}
+              {bloqueante.reintentable && bloqueante.textoEnlace && (
+                <>
+                  {" — "}
+                  <button type="button" onClick={pasos?.reintentarPlan} className={enlace}>
+                    {bloqueante.textoEnlace}
+                  </button>
+                </>
+              )}
+            </p>
+          )}
         </div>
       </section>
 

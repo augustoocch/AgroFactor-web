@@ -1,44 +1,42 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { use } from "react";
+import { AvisoAntecedentes } from "@/components/AvisoAntecedentes";
 import { EncabezadoPantalla, TituloSeccion } from "@/components/EncabezadoPantalla";
 import { Icono } from "@/components/Icono";
 import { InfoAside } from "@/components/InfoAside";
-import { RiesgoChip } from "@/components/RiesgoChip";
-import { api, clasificarError } from "@/lib/api";
+import { EstadoRiesgoLote } from "@/components/EstadoRiesgoLote";
+import { TarjetasPanorama } from "@/components/TarjetasPanorama";
+import { api } from "@/lib/api";
 import { boton, enlace, tarjeta } from "@/lib/estilos";
-import { useScoresRiesgo } from "@/lib/hooks";
+import {
+  opcionesPronosticoCampo,
+  useEvaluarPendientes,
+  useLotesCalculandose,
+  useScoresRiesgoConEstado,
+} from "@/lib/hooks";
 import { revealVariants } from "@/lib/motion";
 import { rutaDe } from "@/lib/navegacion";
-import { useToast } from "@/lib/toast-context";
+import { accionPrincipal, lotesContradichos, resumenSemana, TITULO_REVISANDO } from "@/lib/panorama";
 import type {
   Activo,
   Alerta,
   CultivoImplantado,
   DuracionAnegamiento,
   Establecimiento,
-  EvaluacionRiesgo,
   Lote,
-  NivelAlerta,
   PlanAccion,
+  Reproduccion2025,
 } from "@/lib/types";
 
 const MapaEstablecimiento = dynamic(
   () => import("@/components/MapaEstablecimiento").then((m) => m.MapaEstablecimiento),
   { ssr: false, loading: () => <div className="h-[44vh] w-full animate-pulse rounded-xl bg-paper-200" /> },
 );
-
-const PESO_NIVEL: Record<NivelAlerta, number> = { CRITICA: 3, ATENCION: 2, INFORMATIVA: 1 };
-
-const ESTILO_NIVEL: Record<NivelAlerta, { etiqueta: string; texto: string; punto: string }> = {
-  CRITICA: { etiqueta: "Crítica", texto: "text-risk-alto-ink", punto: "bg-risk-alto" },
-  ATENCION: { etiqueta: "Atención", texto: "text-risk-medio-ink", punto: "bg-risk-medio" },
-  INFORMATIVA: { etiqueta: "Informativa", texto: "text-ink-600", punto: "bg-ink-400" },
-};
 
 /**
  * Panorama: la primera pantalla de un establecimiento responde, en este orden, las tres preguntas
@@ -86,27 +84,63 @@ export default function PanoramaPage({ params }: PageProps<"/establecimientos/[i
     retry: false,
   });
 
-  const scorePorLote = useScoresRiesgo(lotes);
+  // Mismo pedido y misma clave que el Pronostico: comparten cache y no se vuelve a calcular.
+  const {
+    data: pronostico,
+    isPending: cargandoPronostico,
+    isError: falloPronostico,
+    dataUpdatedAt: pronosticoConsultadoEn,
+  } = useQuery(opcionesPronosticoCampo(id, 7));
+  // Solo lee lo que la Historia del campo ya trajo en esta sesion: calcularla tarda ~30 s y no se dispara desde aca.
+  const { data: reproduccion } = useQuery<Reproduccion2025>({
+    queryKey: ["reproduccion-2025", id],
+    enabled: false,
+  });
+
+  const { scorePorLote, cargando: cargandoScores } = useScoresRiesgoConEstado(lotes);
+  const sinEvaluar = lotes.filter((l) => scorePorLote[l.id] === undefined);
+  // Un lote que ya esta calculandose (recien dibujado) no se vuelve a pedir: seria un segundo calculo.
+  const calculandose = useLotesCalculandose();
+  const evaluarPendientes = useEvaluarPendientes(sinEvaluar.filter((l) => !calculandose.includes(l.id)));
+  const hayCalculo = calculandose.length > 0;
 
   if (!establecimiento || cargandoLotes) return <PanoramaCargando />;
 
-  const alertasOrdenadas = [...alertas].sort((a, b) => PESO_NIVEL[b.nivel] - PESO_NIVEL[a.nivel]);
   const hayEvento = !!duracion?.hayAnegamiento;
   const configurado = lotes.length > 0 && activos.length > 0;
+  const revisando = lotes.length > 0 && (cargandoPronostico || cargandoScores);
 
-  const titular =
-    lotes.length === 0
-      ? "Empecemos por dibujar el campo"
-      : alertas.length > 0
-        ? `${alertas.length === 1 ? "Un lote" : `${alertas.length} lotes`} con agua prevista en las próximas 48 horas`
-        : "Sin agua prevista para las próximas 48 horas";
+  const resumen = resumenSemana({
+    dias: pronostico?.dias ?? [],
+    pronosticoOk: !falloPronostico && !!pronostico?.disponible,
+    alertas,
+    lotes: lotes.length,
+    sinEvaluar: sinEvaluar.length,
+    activos: activos.length,
+  });
+  const titular = revisando ? TITULO_REVISANDO : resumen.titulo;
+  const bajada = revisando ? "Estamos mirando el pronóstico y el riesgo de cada lote." : resumen.bajada;
 
-  const bajada =
-    lotes.length === 0
-      ? "Con los lotes dibujados y lo que hay en cada uno, el sistema puede estimar qué se anega, cuánto dinero está en juego y qué conviene proteger primero."
-      : alertas.length > 0
-        ? "El pronóstico real se simula todas las madrugadas sobre cada lote. Abajo, dónde se juntaría el agua y qué conviene atender primero."
-        : "La revisión automática corre todas las madrugadas sobre el pronóstico real. Mientras tanto, así está el riesgo de cada lote.";
+  // Un solo boton principal por pantalla: si falta cargar algo, es el paso siguiente de PrimerosPasos.
+  const accion = configurado && !revisando ? accionPrincipal(resumen.estado) : null;
+  const botonPrincipal = accion ? (
+    accion.segmento !== null ? (
+      <Link href={rutaDe(id, accion.segmento)} className={boton.primario}>
+        {accion.texto}
+      </Link>
+    ) : (
+      <button
+        onClick={() => evaluarPendientes.mutate()}
+        disabled={evaluarPendientes.isPending || hayCalculo}
+        className={boton.primario}
+      >
+        {evaluarPendientes.isPending || hayCalculo ? "Calculándolo…" : accion.texto}
+      </button>
+    )
+  ) : undefined;
+
+  const contradichos = lotesContradichos(lotes, reproduccion?.disponible ? reproduccion : null);
+  const hayDespues = !!plan && plan.items.length > 1;
 
   return (
     <div>
@@ -114,6 +148,7 @@ export default function PanoramaPage({ params }: PageProps<"/establecimientos/[i
         antetitulo={`Panorama · ${new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" })}`}
         titulo={titular}
         descripcion={bajada}
+        acciones={botonPrincipal}
       />
 
       {!configurado && (
@@ -126,53 +161,41 @@ export default function PanoramaPage({ params }: PageProps<"/establecimientos/[i
         />
       )}
 
-      {(alertas.length > 0 || hayEvento) && (
-        <motion.section
-          initial="hidden"
-          animate="visible"
-          variants={revealVariants}
-          className={`mb-10 grid gap-4 ${alertas.length > 0 && hayEvento ? "lg:grid-cols-12" : ""}`}
-        >
-          {alertas.length > 0 && (
-            <div className={`${tarjeta} overflow-hidden ${hayEvento ? "lg:col-span-7" : ""}`}>
-              <ul className="divide-y divide-paper-200">
-                {alertasOrdenadas.slice(0, 4).map((a) => (
-                  <li key={a.id}>
-                    <Link
-                      href={`${rutaDe(id, "lotes")}/${a.loteId}`}
-                      className="group flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-paper-100"
-                    >
-                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${ESTILO_NIVEL[a.nivel].punto}`} />
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium text-ink-950">{a.loteNombre}</p>
-                        <p className="text-sm text-ink-600">
-                          Hasta {(a.laminaMaximaEsperadaMm / 10).toFixed(0)} cm de agua sobre el{" "}
-                          {a.superficieAnegadaPct.toFixed(0)}% del lote, en {a.horasHastaPico} horas
-                        </p>
-                      </div>
-                      <span className={`text-xs font-medium uppercase tracking-wide ${ESTILO_NIVEL[a.nivel].texto}`}>
-                        {ESTILO_NIVEL[a.nivel].etiqueta}
-                      </span>
-                      <Icono nombre="derecha" className="h-4 w-4 text-ink-400 transition-transform group-hover:translate-x-0.5" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <div className="border-t border-paper-200 bg-paper-100/60 px-5 py-2.5 text-sm">
-                <Link href={rutaDe(id, "alertas")} className={enlace}>
-                  {alertas.length > 4 ? `Ver las ${alertas.length} alertas` : "Ir a alertas"}
-                </Link>
-              </div>
-            </div>
-          )}
+      {lotes.length > 0 &&
+        (revisando ? (
+          <div className="mb-10 grid gap-4 lg:grid-cols-3" aria-busy="true">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-40 animate-pulse rounded-xl bg-paper-200" />
+            ))}
+          </div>
+        ) : (
+          <TarjetasPanorama
+            establecimientoId={id}
+            resumen={resumen}
+            alertas={alertas}
+            plan={plan}
+            hayActivos={activos.length > 0}
+            pronosticoConsultadoEn={pronostico?.disponible && pronosticoConsultadoEn > 0 ? pronosticoConsultadoEn : null}
+          />
+        ))}
 
-          {hayEvento && duracion && <DuracionResumida duracion={duracion} ancho={alertas.length > 0 ? "lg:col-span-5" : ""} />}
+      <AvisoAntecedentes establecimientoId={id} lotes={contradichos} />
+
+      {hayEvento && duracion && (
+        <motion.section initial="hidden" animate="visible" variants={revealVariants} className="mb-10">
+          <DuracionResumida duracion={duracion} ancho="" />
         </motion.section>
       )}
 
       {lotes.length > 0 && (
         <div className="grid gap-x-10 gap-y-12 lg:grid-cols-12">
-          <motion.section initial="hidden" animate="visible" custom={1} variants={revealVariants} className="lg:col-span-7">
+          <motion.section
+            initial="hidden"
+            animate="visible"
+            custom={1}
+            variants={revealVariants}
+            className={hayDespues ? "lg:col-span-7" : "lg:col-span-12"}
+          >
             <TituloSeccion
               titulo="Riesgo de cada lote"
               descripcion="Qué tan propenso es cada lote a juntar agua, comparado con el resto del campo."
@@ -186,14 +209,33 @@ export default function PanoramaPage({ params }: PageProps<"/establecimientos/[i
               soloLectura
               alto="h-[44vh]"
             />
-            <LotesPorRiesgo establecimientoId={id} lotes={lotes} scorePorLote={scorePorLote} />
+            <LotesPorRiesgo
+              establecimientoId={id}
+              lotes={lotes}
+              scorePorLote={scorePorLote}
+              evaluarPendientes={evaluarPendientes}
+              hayCalculo={hayCalculo}
+            />
           </motion.section>
 
-          <motion.section initial="hidden" animate="visible" custom={2} variants={revealVariants} className="lg:col-span-5">
-            <QueAtenderPrimero establecimientoId={id} plan={plan} hayActivos={activos.length > 0} />
-          </motion.section>
+          {hayDespues && plan && (
+            <motion.section initial="hidden" animate="visible" custom={2} variants={revealVariants} className="lg:col-span-5">
+              <Despues establecimientoId={id} plan={plan} />
+            </motion.section>
+          )}
         </div>
       )}
+
+      <Link
+        href={rutaDe(id, "evento-2025")}
+        className={`${tarjeta} group mt-10 flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:border-brand-500`}
+      >
+        <div>
+          <p className="font-medium text-ink-950">Historia del campo</p>
+          <p className="text-sm text-ink-600">Cuándo tuvo agua tu campo, con fotos del satélite.</p>
+        </div>
+        <Icono nombre="derecha" className="h-5 w-5 shrink-0 text-ink-400 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-700" />
+      </Link>
     </div>
   );
 }
@@ -355,44 +397,30 @@ function LotesPorRiesgo({
   establecimientoId,
   lotes,
   scorePorLote,
+  evaluarPendientes,
+  hayCalculo,
 }: {
   establecimientoId: string;
   lotes: Lote[];
   scorePorLote: Record<string, number>;
+  evaluarPendientes: { mutate: () => void; isPending: boolean };
+  hayCalculo: boolean;
 }) {
-  const queryClient = useQueryClient();
-  const { notificar } = useToast();
   const sinEvaluar = lotes.filter((l) => scorePorLote[l.id] === undefined);
   const ordenados = [...lotes].sort((a, b) => (scorePorLote[b.id] ?? -1) - (scorePorLote[a.id] ?? -1));
-
-  const evaluarPendientes = useMutation({
-    mutationFn: () =>
-      Promise.all(sinEvaluar.map((l) => api.post<EvaluacionRiesgo>(`/lotes/${l.id}/evaluaciones-riesgo`))),
-    onSuccess: (evaluaciones) => {
-      evaluaciones.forEach((e) => queryClient.setQueryData(["evaluacion-riesgo", e.loteId, "ultima"], e));
-    },
-    onError: (e) => {
-      const { tipo, mensaje } = clasificarError(e);
-      notificar(tipo, mensaje);
-    },
-  });
 
   return (
     <div className="mt-4">
       <ul className="divide-y divide-paper-200 border-y border-paper-200">
         {ordenados.map((lote) => (
-          <li key={lote.id}>
+          <li key={lote.id} className="flex items-center justify-between gap-3 py-2.5">
             <Link
               href={`${rutaDe(establecimientoId, "lotes")}/${lote.id}`}
-              className="group flex items-center justify-between gap-3 py-2.5 transition-colors hover:text-brand-700"
+              className="group min-w-0 flex-1 transition-colors hover:text-brand-700"
             >
-              <span className="truncate text-sm font-medium text-ink-900 group-hover:text-brand-700">{lote.nombre}</span>
-              {scorePorLote[lote.id] !== undefined ? (
-                <RiesgoChip score={scorePorLote[lote.id]} />
-              ) : (
-                <span className="text-xs text-ink-500">Sin evaluar</span>
-              )}
+              <span className="block truncate text-sm font-medium text-ink-900 group-hover:text-brand-700">{lote.nombre}</span>
             </Link>
+            <EstadoRiesgoLote loteId={lote.id} score={scorePorLote[lote.id]} />
           </li>
         ))}
       </ul>
@@ -402,8 +430,12 @@ function LotesPorRiesgo({
             {sinEvaluar.length === 1 ? "Un lote todavía no tiene" : `${sinEvaluar.length} lotes todavía no tienen`} su riesgo
             calculado.
           </span>
-          <button onClick={() => evaluarPendientes.mutate()} disabled={evaluarPendientes.isPending} className={boton.sutil}>
-            {evaluarPendientes.isPending ? "Calculando..." : "Calcular ahora"}
+          <button
+            onClick={() => evaluarPendientes.mutate()}
+            disabled={evaluarPendientes.isPending || hayCalculo}
+            className={boton.sutil}
+          >
+            {evaluarPendientes.isPending || hayCalculo ? "Calculando..." : "Calcular ahora"}
           </button>
         </div>
       )}
@@ -411,74 +443,27 @@ function LotesPorRiesgo({
   );
 }
 
-function QueAtenderPrimero({
-  establecimientoId,
-  plan,
-  hayActivos,
-}: {
-  establecimientoId: string;
-  plan: PlanAccion | undefined;
-  hayActivos: boolean;
-}) {
-  const hrefPlan = rutaDe(establecimientoId, "plan-accion");
-
-  if (!plan || plan.items.length === 0) {
-    return (
-      <>
-        <TituloSeccion titulo="Qué atender primero" />
-        <div className="rounded-xl border border-dashed border-paper-300 p-6">
-          <p className="text-sm text-ink-700">
-            {hayActivos
-              ? "Todavía no se armó el orden de prioridad de tus activos."
-              : "El orden de prioridad se arma con los activos cargados en cada lote."}
-          </p>
-          <Link href={hayActivos ? hrefPlan : rutaDe(establecimientoId, "lotes")} className={`${boton.secundario} mt-4`}>
-            {hayActivos ? "Armar el plan de acción" : "Cargar activos"}
-          </Link>
-        </div>
-      </>
-    );
-  }
-
-  const total = plan.items.reduce((acc, i) => acc + (i.valorEnRiesgo ?? 0), 0);
+/** Lo que sigue en el plan despues de la primera accion (que va en la tarjeta de arriba). */
+function Despues({ establecimientoId, plan }: { establecimientoId: string; plan: PlanAccion }) {
+  const siguientes = plan.items.slice(1, 3);
 
   return (
     <>
-      <TituloSeccion
-        titulo="Qué atender primero"
-        descripcion={`Según el plan del ${new Date(plan.fecha).toLocaleDateString("es-AR")}.`}
-      />
-      {total > 0 && (
-        <div className="mb-4 border-l-2 border-clay-500 pl-4">
-          <p className="font-display text-3xl font-medium tabular-nums text-ink-950">
-            USD {Math.round(total).toLocaleString("es-AR")}
-          </p>
-          <p className="text-sm text-ink-600">en riesgo entre los {plan.items.length} activos del plan</p>
-        </div>
-      )}
+      <TituloSeccion titulo="Después" descripcion="Lo que sigue en el plan de acción." />
       <ol className="space-y-2">
-        {plan.items.slice(0, 3).map((item) => (
+        {siguientes.map((item) => (
           <li key={item.activoId} className={`${tarjeta} flex gap-3.5 p-4`}>
-            <span
-              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-xs ${
-                item.orden === 1 ? "bg-clay-500 text-paper-50" : "bg-paper-200 text-ink-700"
-              }`}
-            >
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper-200 font-mono text-xs text-ink-700">
               {item.orden}
             </span>
             <div className="min-w-0">
               <p className="font-medium text-ink-950">{item.activoNombre}</p>
               <p className="mt-0.5 text-sm leading-snug text-ink-700">{item.recomendacion}</p>
-              {item.valorEnRiesgo != null && (
-                <p className="mt-1 font-mono text-xs text-ink-600">
-                  USD {Math.round(item.valorEnRiesgo).toLocaleString("es-AR")} en riesgo
-                </p>
-              )}
             </div>
           </li>
         ))}
       </ol>
-      <Link href={hrefPlan} className={`${enlace} mt-4 inline-block text-sm`}>
+      <Link href={rutaDe(establecimientoId, "plan-accion")} className={`${enlace} mt-4 inline-block text-sm`}>
         {plan.items.length > 3 ? `Ver el plan completo (${plan.items.length} activos)` : "Ver por qué este orden"}
       </Link>
     </>

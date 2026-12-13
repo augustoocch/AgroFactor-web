@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { Landing } from "@/components/landing/Landing";
 
 export const metadata: Metadata = {
-  title: "AgroFactor · Riesgo de anegamiento por lote",
+  title: { absolute: "AgroFactor · Riesgo de anegamiento por lote" },
   description:
     "Qué lote se anega, cuánto cuesta y qué proteger primero. Simulación de anegamiento a escala de lote para la Cuenca del Salado con relieve, suelo INTA, humedad ERA5 y pronóstico.",
   openGraph: {
     title: "AgroFactor · Riesgo de anegamiento por lote",
     description: "Qué lote se anega, cuánto cuesta y qué proteger primero.",
+    siteName: "AgroFactor",
     locale: "es_AR",
     type: "website",
   },

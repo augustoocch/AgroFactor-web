@@ -14,7 +14,7 @@ import { useToast } from "@/lib/toast-context";
 import type { Establecimiento, MiAcceso } from "@/lib/types";
 
 const ETIQUETA_PERFIL: Record<string, string> = {
-  AGRICOLA: "Agricola",
+  AGRICOLA: "Agrícola",
   GANADERO: "Ganadero",
   TAMBO: "Tambo",
   MIXTO: "Mixto",
@@ -24,11 +24,28 @@ const ETIQUETA_PERFIL: Record<string, string> = {
  * La cartera agrupada por la relacion con cada campo, no por el perfil del usuario: una misma
  * persona puede ser dueña de uno, administrar otro que arrienda y asesorar un tercero.
  */
-const GRUPOS: { acceso: MiAcceso; titulo: string; descripcion: string }[] = [
-  { acceso: "PROPIETARIO", titulo: "Propios", descripcion: "Los cargaste vos. Decidís quién más los ve." },
-  { acceso: "ADMINISTRADOR", titulo: "En arriendo", descripcion: "Su propietario te cedió la gestión mientras dure el arriendo." },
-  { acceso: "ASESOR", titulo: "Asesorados", descripcion: "Su titular te invitó como asesor técnico." },
-];
+type Grupo = { acceso: MiAcceso; titulo: string; descripcion: string };
+
+const GRUPOS: Record<"PROPIETARIO" | "ADMINISTRADOR" | "ASESOR", Grupo> = {
+  PROPIETARIO: { acceso: "PROPIETARIO", titulo: "Propios", descripcion: "Los cargaste vos. Decidís quién más los ve." },
+  ADMINISTRADOR: {
+    acceso: "ADMINISTRADOR",
+    titulo: "En arriendo",
+    descripcion: "Su propietario te cedió la gestión mientras dure el arriendo.",
+  },
+  ASESOR: { acceso: "ASESOR", titulo: "Asesorados", descripcion: "Su titular te invitó como asesor técnico." },
+};
+
+/** Cada perfil ve primero lo que más hace: el asesor sus clientes, el administrador sus arriendos. */
+function gruposSegunPerfil(perfil: string | undefined): Grupo[] {
+  if (perfil === "ASESOR") {
+    return [{ ...GRUPOS.ASESOR, titulo: "Campos de tus clientes" }, GRUPOS.PROPIETARIO, GRUPOS.ADMINISTRADOR];
+  }
+  if (perfil === "ADMINISTRADOR") {
+    return [{ ...GRUPOS.ADMINISTRADOR, titulo: "Campos que arrendás" }, GRUPOS.PROPIETARIO, GRUPOS.ASESOR];
+  }
+  return [GRUPOS.PROPIETARIO, GRUPOS.ADMINISTRADOR, GRUPOS.ASESOR];
+}
 
 export default function EstablecimientosPage() {
   const { sesion } = useAuth();
@@ -67,7 +84,7 @@ export default function EstablecimientosPage() {
 
       {vacio && <PrimerPaso perfil={sesion?.perfil} />}
 
-      {GRUPOS.map(({ acceso, titulo, descripcion }) => {
+      {gruposSegunPerfil(sesion?.perfil).map(({ acceso, titulo, descripcion }) => {
         const delGrupo = establecimientos?.filter((e) => e.miAcceso === acceso) ?? [];
         if (delGrupo.length === 0) return null;
         return (
@@ -178,17 +195,29 @@ function TarjetaCedida({ establecimiento: e }: { establecimiento: Establecimient
   );
 }
 
-/** Primer paso segun el perfil: el productor carga su campo; asesor y administrador esperan una invitacion. */
+/** Primer paso segun el perfil: el productor carga su campo; el asesor espera una invitacion; el administrador tiene dos caminos. */
 function PrimerPaso({ perfil }: { perfil: string | undefined }) {
-  if (perfil === "ASESOR" || perfil === "ADMINISTRADOR") {
+  if (perfil === "ADMINISTRADOR") {
+    return (
+      <div className="space-y-3 rounded-xl border border-brand-200 bg-brand-100/40 p-6 text-sm text-ink-800">
+        <p className="font-medium text-ink-950">Todavía no tenés ningún campo a cargo. Podés empezar de dos maneras:</p>
+        <ul className="list-disc space-y-1 pl-5 leading-relaxed">
+          <li>Si el dueño usa AgroFactor, pedile que te ceda el campo: te va a llegar un email con el link para aceptar.</li>
+          <li>Si no, cargalo vos con tenencia Arrendado.</li>
+        </ul>
+        <Link href="/establecimientos/nuevo?tenencia=ARRENDADO" className={`${boton.secundario} inline-block`}>
+          Cargar un campo arrendado
+        </Link>
+      </div>
+    );
+  }
+  if (perfil === "ASESOR") {
     return (
       <div className="rounded-xl border border-brand-200 bg-brand-100/40 p-6 text-sm text-ink-800">
         <p className="font-medium text-ink-950">Todavía nadie te compartió un establecimiento.</p>
         <p className="mt-1 leading-relaxed">
-          {perfil === "ASESOR"
-            ? "Pedile al productor que te invite como asesor desde “Datos y acceso” de su establecimiento."
-            : "Cuando el propietario te ceda la gestión del campo que arrendás, te va a llegar un email con el link para aceptar."}{" "}
-          Si también tenés campo propio, podés cargarlo con “Nuevo establecimiento”.
+          Pedile al productor que te invite como asesor desde “Datos y acceso” de su establecimiento. Si también tenés campo
+          propio, podés cargarlo con “Nuevo establecimiento”.
         </p>
       </div>
     );

@@ -3,6 +3,7 @@
 import { Icono } from "@/components/Icono";
 import Link from "next/link";
 import { motion } from "framer-motion";
+import { Tooltip } from "@/components/Tooltip";
 import { easeOutExpo } from "@/lib/motion";
 
 export interface Paso {
@@ -129,15 +130,16 @@ export function FormularioPaginado({
               Siguiente
             </button>
           )}
-          <button
-            type="button"
-            onClick={onGuardar}
-            disabled={!puedeGuardar || guardando}
-            title={puedeGuardar ? undefined : "Faltan datos obligatorios en el primer paso"}
-            className="rounded-full bg-brand-700 px-4 py-2 text-sm font-medium text-paper-50 disabled:opacity-50"
-          >
-            {guardando ? "Guardando..." : etiquetaGuardar}
-          </button>
+          <Tooltip texto={puedeGuardar ? undefined : "Faltan datos obligatorios en el primer paso"} subrayado={false} posicion="arriba" alineacion="derecha">
+            <button
+              type="button"
+              onClick={onGuardar}
+              disabled={!puedeGuardar || guardando}
+              className="rounded-full bg-brand-700 px-4 py-2 text-sm font-medium text-paper-50 disabled:opacity-50"
+            >
+              {guardando ? "Guardando..." : etiquetaGuardar}
+            </button>
+          </Tooltip>
         </div>
       </div>
     </div>

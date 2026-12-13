@@ -6,7 +6,7 @@ import { useToast } from "@/lib/toast-context";
 import type { CultivoImplantado } from "@/lib/types";
 
 const ETIQUETA_MARGEN: Record<string, string> = {
-  NINGUNO: "sin margen de accion",
+  NINGUNO: "sin margen de acción",
   COSECHA_ANTICIPADA: "cosecha anticipada",
   RESIEMBRA: "resiembra",
 };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Tooltip } from "@/components/Tooltip";
 import { Icono } from "@/components/Icono";
 import { boton, enlace } from "@/lib/estilos";
 import {
@@ -299,16 +300,17 @@ export function CargaPorCoordenadas({ centroPartido, onCambio, onContinuar, onCa
                     onSalir={() => marcarTocado(fila.id, eje)}
                   />
                 ))}
-                <button
-                  type="button"
-                  onClick={() => quitarFila(fila.id)}
-                  disabled={filas.length <= 3}
-                  aria-label={`Quitar el vértice ${i + 1}`}
-                  title={filas.length <= 3 ? "Un lote necesita al menos tres vértices" : `Quitar el vértice ${i + 1}`}
-                  className="flex h-7 w-7 items-center justify-center rounded-full text-ink-600 hover:bg-paper-200 hover:text-risk-alto-ink disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
-                >
-                  <Icono nombre="cerrar" className="h-3.5 w-3.5" />
-                </button>
+                <Tooltip texto={filas.length <= 3 ? "Un lote necesita al menos tres vértices" : undefined} subrayado={false} alineacion="derecha">
+                  <button
+                    type="button"
+                    onClick={() => quitarFila(fila.id)}
+                    disabled={filas.length <= 3}
+                    aria-label={`Quitar el vértice ${i + 1}`}
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-ink-600 hover:bg-paper-200 hover:text-risk-alto-ink disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+                  >
+                    <Icono nombre="cerrar" className="h-3.5 w-3.5" />
+                  </button>
+                </Tooltip>
               </div>
               {errores.length > 0 && (
                 <div className="ml-[2.25rem] mt-0.5 space-y-0.5 text-xs">

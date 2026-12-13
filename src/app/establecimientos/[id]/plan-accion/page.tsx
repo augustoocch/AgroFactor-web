@@ -10,10 +10,11 @@ import { Tooltip } from "@/components/Tooltip";
 import { api, clasificarError } from "@/lib/api";
 import { boton, enlace, tarjeta } from "@/lib/estilos";
 import { desglosarCriterios, explicarPosicion } from "@/lib/explicar-prioridad";
+import { planDesactualizado, useFechaUltimaEvaluacion } from "@/lib/hooks";
 import { easeOutExpo } from "@/lib/motion";
 import { rutaDe } from "@/lib/navegacion";
 import { useToast } from "@/lib/toast-context";
-import type { AccionRecomendada, Establecimiento, PesosPrioridad, PlanAccion } from "@/lib/types";
+import type { AccionRecomendada, Activo, Establecimiento, Lote, PesosPrioridad, PlanAccion } from "@/lib/types";
 
 /**
  * Plan de accion priorizado (user flow 2, cierre). Muestra el orden, la plata en juego y POR QUE
@@ -39,6 +40,27 @@ export default function PlanAccionPage({ params }: PageProps<"/establecimientos/
     retry: false,
   });
 
+  const { data: activos, isPending: cargandoActivos } = useQuery({
+    queryKey: ["activos", id],
+    queryFn: () => api.get<Activo[]>(`/establecimientos/${id}/activos`),
+  });
+  const { data: lotes = [] } = useQuery({
+    queryKey: ["lotes", id],
+    queryFn: () => api.get<Lote[]>(`/establecimientos/${id}/lotes`),
+  });
+  const fechaUltimaEvaluacion = useFechaUltimaEvaluacion(lotes);
+  const sinActivos = !cargandoActivos && (activos?.length ?? 0) === 0;
+  const desactualizado = plan ? planDesactualizado(plan.fecha, fechaUltimaEvaluacion) : false;
+
+  const avisoSinActivos = (
+    <>
+      Cargá al menos un activo para armar el plan.{" "}
+      <Link href={rutaDe(id, "activos")} className={enlace}>
+        Ir a activos
+      </Link>
+    </>
+  );
+
   const generar = useMutation({
     mutationFn: () => api.post<PlanAccion>(`/establecimientos/${id}/planes-accion`),
     onSuccess: (nuevoPlan) => queryClient.setQueryData(["plan-accion", id], nuevoPlan),
@@ -55,7 +77,7 @@ export default function PlanAccionPage({ params }: PageProps<"/establecimientos/
       <EncabezadoPantalla
         segmento="plan-accion"
         titulo="Plan de acción"
-        descripcion="Si hay que proteger cosas antes de que llegue el agua, no se puede con todo a la vez. Esta lista ordena tus activos por cuánto conviene atender cada uno primero."
+        descripcion="Si hay que proteger cosas antes de que llegue el agua, no se puede con todo a la vez. Esta lista ordena tus activos por cuánto conviene atender cada uno primero, con la plata en riesgo de cada uno."
         ayuda={
           <InfoAside titulo="Cómo leer esta lista" etiqueta="Cómo se arma el orden">
             <p>
@@ -77,22 +99,20 @@ export default function PlanAccionPage({ params }: PageProps<"/establecimientos/
                 onGuardado={() => plan && generar.mutate()}
               />
             )}
-            <button onClick={() => generar.mutate()} disabled={generar.isPending} className={boton.primario}>
+            <button onClick={() => generar.mutate()} disabled={generar.isPending || sinActivos} className={boton.primario}>
               {generar.isPending ? "Calculando..." : plan ? "Recalcular" : "Armar el plan"}
             </button>
           </>
         }
       />
 
+      {sinActivos && plan && <p className="mb-6 text-sm text-ink-700">{avisoSinActivos}</p>}
+
       {!isPending && !plan && (
         <div className="rounded-xl border border-dashed border-paper-300 px-6 py-10 text-center">
           <p className="font-display text-lg text-ink-950">Todavía no hay un plan</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-ink-600">
-            Se arma con los activos cargados y el riesgo de cada lote. Si todavía no cargaste activos, hacelo desde{" "}
-            <Link href={rutaDe(id, "lotes")} className={enlace}>
-              el mapa de cada lote
-            </Link>
-            .
+            {sinActivos ? avisoSinActivos : "Se arma con los activos cargados y el riesgo de cada lote."}
           </p>
         </div>
       )}
@@ -102,16 +122,27 @@ export default function PlanAccionPage({ params }: PageProps<"/establecimientos/
           <div className="mb-8 flex flex-wrap items-end gap-x-12 gap-y-4">
             {total > 0 && (
               <div className="border-l-2 border-clay-500 pl-4">
+                <p className="text-xs font-medium uppercase tracking-[0.08em] text-ink-600">Plata en riesgo</p>
                 <p className="font-display text-3xl font-medium tabular-nums text-ink-950">
                   USD {Math.round(total).toLocaleString("es-AR")}
                 </p>
-                <p className="text-sm text-ink-600">en riesgo, sumando todos los activos</p>
+                <p className="text-sm text-ink-600">sumando todos los activos</p>
               </div>
             )}
             <p className="text-sm text-ink-600">
-              {plan.items.length} activos · calculado el {new Date(plan.fecha).toLocaleDateString("es-AR")}
+              {plan.items.length} activos · armado el{" "}
+              {new Date(plan.fecha).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}
             </p>
           </div>
+
+          {desactualizado && (
+            <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-clay-400 bg-clay-100/60 px-5 py-3">
+              <p className="text-sm text-ink-800">Se armó antes del último pronóstico: actualizalo.</p>
+              <button onClick={() => generar.mutate()} disabled={generar.isPending} className={boton.secundario}>
+                {generar.isPending ? "Calculando..." : "Recalcular"}
+              </button>
+            </div>
+          )}
 
           <AnimatePresence mode="wait">
             <motion.ol
@@ -162,7 +193,7 @@ function ItemPlan({ item, explicacion }: { item: AccionRecomendada; explicacion:
             {/* La plata en riesgo reemplaza al score 0-1, que solo sirve para ordenar. */}
             {item.valorEnRiesgo != null && (
               <span className={`font-mono text-sm tabular-nums ${esPrincipal ? "font-medium text-clay-600" : "text-ink-700"}`}>
-                USD {Math.round(item.valorEnRiesgo).toLocaleString("es-AR")} en riesgo
+                Plata en riesgo: USD {Math.round(item.valorEnRiesgo).toLocaleString("es-AR")}
               </span>
             )}
           </div>

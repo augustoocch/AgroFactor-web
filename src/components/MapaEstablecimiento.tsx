@@ -15,7 +15,7 @@ import type { Activo, Coordenada, Lote, TipoActivo } from "@/lib/types";
 const ETIQUETA_TIPO_ACTIVO: Record<TipoActivo, string> = {
   HACIENDA: "Hacienda",
   MAQUINARIA: "Maquinaria",
-  INSTALACION: "Instalacion",
+  INSTALACION: "Instalación",
   RESERVA_FORRAJERA: "Reserva forrajera",
   CAMINO_ACCESO: "Camino / acceso",
 };
@@ -269,7 +269,7 @@ function EditorDibujo({ onLoteDibujado, onCargarPorCoordenadas }: Pick<Props, "o
       {modo === "lote" && (
         <div className="flex flex-col items-end gap-1.5 rounded-xl border border-paper-300 bg-paper-50 p-2.5 shadow-lg">
           <p className="max-w-[11rem] text-right text-xs text-ink-600">
-            Arrastra los vertices para ajustar el lote. Doble click para terminar de dibujar.
+            Arrastrá los vértices para ajustar el lote. Doble click para terminar de dibujar.
           </p>
           <div className="flex gap-1.5">
             <button onClick={cancelar} className="rounded-full border border-paper-300 px-3 py-1 text-xs text-ink-700">
@@ -422,7 +422,7 @@ export function MapaEstablecimiento({
                     <p className="text-xs text-ink-600">USD {activo.valorEstimado.toLocaleString("es-AR")}</p>
                     {onActivoMovido &&
                       (arrastrable ? (
-                        <p className="text-[11px] text-ink-600">Arrastra el marcador para ajustar su posicion.</p>
+                        <p className="text-[11px] text-ink-600">Arrastrá el marcador para ajustar su posición.</p>
                       ) : (
                         <p className="text-[11px] text-ink-600">
                           Es un activo fijo, por eso no se arrastra. Si en realidad se puede trasladar, marcalo como

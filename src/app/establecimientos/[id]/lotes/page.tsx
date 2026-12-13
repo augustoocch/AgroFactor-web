@@ -2,11 +2,13 @@
 
 import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
-import { use, useCallback, useState } from "react";
+import { Suspense, use, useCallback, useState } from "react";
 import { CargaPorCoordenadas, type VistaPreviaLote } from "@/components/CargaPorCoordenadas";
 import { EncabezadoPantalla } from "@/components/EncabezadoPantalla";
 import { ListaLotes } from "@/components/ListaLotes";
 import { NuevoLoteForm } from "@/components/NuevoLoteForm";
+import { PestanasLotes } from "@/components/PestanasLotes";
+import { RecorridoAlta } from "@/components/RecorridoAlta";
 import { api } from "@/lib/api";
 import { useReubicarActivo, useScoresRiesgo } from "@/lib/hooks";
 import type { Activo, Coordenada, Establecimiento, Lote } from "@/lib/types";
@@ -73,6 +75,10 @@ export default function LotesPage({ params }: PageProps<"/establecimientos/[id]/
         titulo="Lotes"
         descripcion="Con «+ Lote» en el mapa elegís dibujarlo o cargar sus coordenadas. Adentro de cada lote se cargan sus cultivos, sus activos y su suelo."
       />
+      <Suspense fallback={null}>
+        <RecorridoAlta establecimientoId={id} paso={2} puedeAvanzar={lotes.length > 0} />
+      </Suspense>
+      <PestanasLotes establecimientoId={id} activa="lotes" />
 
       {/* El panel va antes del mapa en el mismo contenedor: el mapa no se vuelve a montar al abrirlo. */}
       <div className={porCoordenadas ? "grid items-start gap-4 lg:grid-cols-[minmax(0,30rem)_1fr]" : ""}>

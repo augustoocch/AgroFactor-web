@@ -1,14 +1,18 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { z } from "zod";
 import { ConfirmarAccion } from "@/components/ConfirmarAccion";
 import { IdCopiable } from "@/components/IdCopiable";
+import { ListasPuedeNoPuede } from "@/components/ListasPuedeNoPuede";
 import { api, clasificarError } from "@/lib/api";
 import { boton } from "@/lib/estilos";
-import { fechaCorta, puede } from "@/lib/permisos";
+import { fechaCorta, puede, QUE_PUEDE_EL_INVITADO } from "@/lib/permisos";
 import { useToast } from "@/lib/toast-context";
 import type { Acceso, AccesosEstablecimiento, EstadoAcceso, InvitacionCreada, MiAcceso, RolAcceso } from "@/lib/types";
+
+const esquemaEmail = z.string().trim().min(1, "Ingresá el email de la persona").email("Ese email no es válido");
 
 const ETIQUETA_ESTADO: Record<EstadoAcceso, string> = {
   PENDIENTE: "Invitación pendiente",
@@ -199,6 +203,10 @@ function FormularioInvitacion({
 }) {
   const [email, setEmail] = useState("");
   const [fechaFin, setFechaFin] = useState("");
+  const idErrorEmail = useId();
+  const idErrorFecha = useId();
+  const [errorEmail, setErrorEmail] = useState<string | null>(null);
+  const [errorFecha, setErrorFecha] = useState<string | null>(null);
 
   const invitar = useMutation({
     mutationFn: () =>
@@ -210,6 +218,8 @@ function FormularioInvitacion({
     onSuccess: (creada) => {
       setEmail("");
       setFechaFin("");
+      setErrorEmail(null);
+      setErrorFecha(null);
       onCreada(creada);
     },
     onError,
@@ -219,18 +229,33 @@ function FormularioInvitacion({
     <form
       onSubmit={(e) => {
         e.preventDefault();
+        const validacionEmail = esquemaEmail.safeParse(email);
+        const hoy = new Date();
+        const hoyIso = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
+        const fechaInvalida = rol === "ADMINISTRADOR" && fechaFin !== "" && fechaFin < hoyIso;
+        setErrorEmail(validacionEmail.success ? null : validacionEmail.error.issues[0].message);
+        setErrorFecha(fechaInvalida ? "La fecha no puede ser anterior a hoy" : null);
+        if (!validacionEmail.success || fechaInvalida) return;
         invitar.mutate();
       }}
+      noValidate
       className="space-y-3 rounded-xl border border-paper-300 p-4"
     >
       <div>
         <p className="text-sm font-medium text-ink-950">{titulo}</p>
         <p className="mt-0.5 text-xs leading-relaxed text-ink-600">{ayuda}</p>
+        <ListasPuedeNoPuede
+          puede={QUE_PUEDE_EL_INVITADO[rol].puede}
+          noPuede={QUE_PUEDE_EL_INVITADO[rol].noPuede}
+          encabezadoPuede="Va a poder"
+          encabezadoNoPuede="No va a poder"
+        />
       </div>
       <div className="flex flex-wrap gap-2">
         <input
           type="email"
-          required
+          aria-invalid={errorEmail !== null}
+          aria-describedby={errorEmail ? idErrorEmail : undefined}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="email@ejemplo.com"
@@ -243,6 +268,8 @@ function FormularioInvitacion({
             <input
               type="date"
               value={fechaFin}
+              aria-invalid={errorFecha !== null}
+              aria-describedby={errorFecha ? idErrorFecha : undefined}
               onChange={(e) => setFechaFin(e.target.value)}
               className="rounded-lg border border-paper-300 bg-paper-50 px-3 py-2 text-sm text-ink-950 outline-none focus:border-brand-500"
             />
@@ -252,6 +279,16 @@ function FormularioInvitacion({
           {rol === "ADMINISTRADOR" ? "Ceder" : "Invitar"}
         </button>
       </div>
+      {errorEmail && (
+        <p id={idErrorEmail} className="text-xs text-risk-alto">
+          {errorEmail}
+        </p>
+      )}
+      {errorFecha && (
+        <p id={idErrorFecha} className="text-xs text-risk-alto">
+          {errorFecha}
+        </p>
+      )}
       {rol === "ADMINISTRADOR" && (
         <p className="text-xs text-ink-600">Sin fecha, la cesión dura hasta que alguno de los dos la termine.</p>
       )}
