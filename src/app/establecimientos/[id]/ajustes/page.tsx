@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { use, useState } from "react";
 import { ConfirmarBorrado } from "@/components/ConfirmarBorrado";
 import { EncabezadoPantalla } from "@/components/EncabezadoPantalla";
+import { ListaPermisos } from "@/components/FranjaRol";
 import { PanelAccesos } from "@/components/PanelAccesos";
 import { PanelDatosFiscales } from "@/components/PanelDatosFiscales";
 import { api, clasificarError } from "@/lib/api";
 import { boton } from "@/lib/estilos";
-import { puede } from "@/lib/permisos";
+import { FRASE_ESTAS_COMO, puede } from "@/lib/permisos";
 import { useToast } from "@/lib/toast-context";
 import type { Activo, Establecimiento, Lote } from "@/lib/types";
 
@@ -101,9 +102,10 @@ export default function AjustesPage({ params }: PageProps<"/establecimientos/[id
           </Bloque>
         ) : (
           <Bloque titulo="Tu acceso">
-            <p className="text-sm text-ink-700">
-              Estás como asesor técnico: ves y cargás lo mismo que el titular. Los accesos y el borrado los gestiona el titular.
+            <p className="mb-3 text-sm text-ink-700">
+              {FRASE_ESTAS_COMO[establecimiento.miAcceso] ?? "Tu acceso a este campo"}. Los accesos y el borrado los gestiona el titular.
             </p>
+            <ListaPermisos miAcceso={establecimiento.miAcceso} />
           </Bloque>
         )}
 

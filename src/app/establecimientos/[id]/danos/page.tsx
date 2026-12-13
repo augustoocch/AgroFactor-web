@@ -5,6 +5,7 @@ import { use } from "react";
 import { EncabezadoPantalla } from "@/components/EncabezadoPantalla";
 import { InfoAside } from "@/components/InfoAside";
 import { PanelDeclaracionDanos } from "@/components/PanelDeclaracionDanos";
+import { PasosDespuesDelEvento } from "@/components/PasosDespuesDelEvento";
 import { boton, enlace } from "@/lib/estilos";
 import { rutaDe } from "@/lib/navegacion";
 
@@ -43,6 +44,8 @@ export default function DanosPage({ params }: PageProps<"/establecimientos/[id]/
           </Link>
         }
       />
+
+      <PasosDespuesDelEvento establecimientoId={id} actual="danos" />
 
       <PanelDeclaracionDanos
         establecimientoId={id}

@@ -5,9 +5,10 @@ import { useId, useState } from "react";
 import { z } from "zod";
 import { ConfirmarAccion } from "@/components/ConfirmarAccion";
 import { IdCopiable } from "@/components/IdCopiable";
+import { ListasPuedeNoPuede } from "@/components/ListasPuedeNoPuede";
 import { api, clasificarError } from "@/lib/api";
 import { boton } from "@/lib/estilos";
-import { fechaCorta, puede } from "@/lib/permisos";
+import { fechaCorta, puede, QUE_PUEDE_EL_INVITADO } from "@/lib/permisos";
 import { useToast } from "@/lib/toast-context";
 import type { Acceso, AccesosEstablecimiento, EstadoAcceso, InvitacionCreada, MiAcceso, RolAcceso } from "@/lib/types";
 
@@ -243,6 +244,12 @@ function FormularioInvitacion({
       <div>
         <p className="text-sm font-medium text-ink-950">{titulo}</p>
         <p className="mt-0.5 text-xs leading-relaxed text-ink-600">{ayuda}</p>
+        <ListasPuedeNoPuede
+          puede={QUE_PUEDE_EL_INVITADO[rol].puede}
+          noPuede={QUE_PUEDE_EL_INVITADO[rol].noPuede}
+          encabezadoPuede="Va a poder"
+          encabezadoNoPuede="No va a poder"
+        />
       </div>
       <div className="flex flex-wrap gap-2">
         <input

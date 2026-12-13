@@ -10,10 +10,11 @@ import { Tooltip } from "@/components/Tooltip";
 import { api, clasificarError } from "@/lib/api";
 import { boton, enlace, tarjeta } from "@/lib/estilos";
 import { desglosarCriterios, explicarPosicion } from "@/lib/explicar-prioridad";
+import { planDesactualizado, useFechaUltimaEvaluacion } from "@/lib/hooks";
 import { easeOutExpo } from "@/lib/motion";
 import { rutaDe } from "@/lib/navegacion";
 import { useToast } from "@/lib/toast-context";
-import type { AccionRecomendada, Establecimiento, PesosPrioridad, PlanAccion } from "@/lib/types";
+import type { AccionRecomendada, Activo, Establecimiento, Lote, PesosPrioridad, PlanAccion } from "@/lib/types";
 
 /**
  * Plan de accion priorizado (user flow 2, cierre). Muestra el orden, la plata en juego y POR QUE
@@ -38,6 +39,27 @@ export default function PlanAccionPage({ params }: PageProps<"/establecimientos/
     queryFn: () => api.get<PlanAccion>(`/establecimientos/${id}/planes-accion/ultimo`),
     retry: false,
   });
+
+  const { data: activos, isPending: cargandoActivos } = useQuery({
+    queryKey: ["activos", id],
+    queryFn: () => api.get<Activo[]>(`/establecimientos/${id}/activos`),
+  });
+  const { data: lotes = [] } = useQuery({
+    queryKey: ["lotes", id],
+    queryFn: () => api.get<Lote[]>(`/establecimientos/${id}/lotes`),
+  });
+  const fechaUltimaEvaluacion = useFechaUltimaEvaluacion(lotes);
+  const sinActivos = !cargandoActivos && (activos?.length ?? 0) === 0;
+  const desactualizado = plan ? planDesactualizado(plan.fecha, fechaUltimaEvaluacion) : false;
+
+  const avisoSinActivos = (
+    <>
+      Cargá al menos un activo para armar el plan.{" "}
+      <Link href={rutaDe(id, "activos")} className={enlace}>
+        Ir a activos
+      </Link>
+    </>
+  );
 
   const generar = useMutation({
     mutationFn: () => api.post<PlanAccion>(`/establecimientos/${id}/planes-accion`),
@@ -77,22 +99,20 @@ export default function PlanAccionPage({ params }: PageProps<"/establecimientos/
                 onGuardado={() => plan && generar.mutate()}
               />
             )}
-            <button onClick={() => generar.mutate()} disabled={generar.isPending} className={boton.primario}>
+            <button onClick={() => generar.mutate()} disabled={generar.isPending || sinActivos} className={boton.primario}>
               {generar.isPending ? "Calculando..." : plan ? "Recalcular" : "Armar el plan"}
             </button>
           </>
         }
       />
 
+      {sinActivos && plan && <p className="mb-6 text-sm text-ink-700">{avisoSinActivos}</p>}
+
       {!isPending && !plan && (
         <div className="rounded-xl border border-dashed border-paper-300 px-6 py-10 text-center">
           <p className="font-display text-lg text-ink-950">Todavía no hay un plan</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-ink-600">
-            Se arma con los activos cargados y el riesgo de cada lote. Si todavía no cargaste activos, hacelo desde{" "}
-            <Link href={rutaDe(id, "lotes")} className={enlace}>
-              el mapa de cada lote
-            </Link>
-            .
+            {sinActivos ? avisoSinActivos : "Se arma con los activos cargados y el riesgo de cada lote."}
           </p>
         </div>
       )}
@@ -110,9 +130,19 @@ export default function PlanAccionPage({ params }: PageProps<"/establecimientos/
               </div>
             )}
             <p className="text-sm text-ink-600">
-              {plan.items.length} activos · calculado el {new Date(plan.fecha).toLocaleDateString("es-AR")}
+              {plan.items.length} activos · armado el{" "}
+              {new Date(plan.fecha).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}
             </p>
           </div>
+
+          {desactualizado && (
+            <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-clay-400 bg-clay-100/60 px-5 py-3">
+              <p className="text-sm text-ink-800">Se armó antes del último pronóstico: actualizalo.</p>
+              <button onClick={() => generar.mutate()} disabled={generar.isPending} className={boton.secundario}>
+                {generar.isPending ? "Calculando..." : "Recalcular"}
+              </button>
+            </div>
+          )}
 
           <AnimatePresence mode="wait">
             <motion.ol
