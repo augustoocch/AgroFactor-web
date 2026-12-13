@@ -28,19 +28,22 @@ export function opcionesPronosticoLote(loteId: string, dias: number) {
   return opcionesPronostico(loteId, `/lotes/${loteId}/pronostico/dia-a-dia?dias=${dias}`, dias);
 }
 
+/** Consulta de la ultima evaluacion de un lote. Un lote sin evaluacion todavia no rompe la vista. */
+function opcionesUltimaEvaluacion(lote: Lote) {
+  return queryOptions({
+    queryKey: ["evaluacion-riesgo", lote.id, "ultima"],
+    queryFn: () => api.get<EvaluacionRiesgo>(`/lotes/${lote.id}/evaluaciones-riesgo/ultima`),
+    retry: false,
+    throwOnError: false,
+  });
+}
+
 /**
  * Ultima evaluacion de riesgo por lote, para pintar el mapa. Un lote sin evaluacion todavia no
  * rompe la vista. `cargando` distingue "todavia no llego" de "no tiene evaluacion".
  */
 export function useScoresRiesgoConEstado(lotes: Lote[]) {
-  const resultados = useQueries({
-    queries: lotes.map((lote) => ({
-      queryKey: ["evaluacion-riesgo", lote.id, "ultima"],
-      queryFn: () => api.get<EvaluacionRiesgo>(`/lotes/${lote.id}/evaluaciones-riesgo/ultima`),
-      retry: false,
-      throwOnError: false,
-    })),
-  });
+  const resultados = useQueries({ queries: lotes.map(opcionesUltimaEvaluacion) });
 
   const scorePorLote: Record<string, number> = {};
   lotes.forEach((lote, i) => {
@@ -48,6 +51,24 @@ export function useScoresRiesgoConEstado(lotes: Lote[]) {
     if (data) scorePorLote[lote.id] = data.scoreSusceptibilidad;
   });
   return { scorePorLote, cargando: resultados.some((r) => r.isPending) };
+}
+
+/**
+ * Fecha de la evaluacion de riesgo mas reciente entre los lotes (ISO), o null si ninguno tiene.
+ * Comparte cache con `useScoresRiesgoConEstado`: no pide nada de mas.
+ */
+export function useFechaUltimaEvaluacion(lotes: Lote[]): string | null {
+  const resultados = useQueries({ queries: lotes.map(opcionesUltimaEvaluacion) });
+  return resultados.reduce<string | null>((masNueva, r) => {
+    const fecha = r.data?.fecha;
+    if (!fecha) return masNueva;
+    return masNueva === null || Date.parse(fecha) > Date.parse(masNueva) ? fecha : masNueva;
+  }, null);
+}
+
+/** El plan se armo con evaluaciones de riesgo anteriores a la ultima: conviene recalcularlo. */
+export function planDesactualizado(fechaPlan: string, fechaUltimaEvaluacion: string | null): boolean {
+  return fechaUltimaEvaluacion !== null && Date.parse(fechaUltimaEvaluacion) > Date.parse(fechaPlan);
 }
 
 export function useScoresRiesgo(lotes: Lote[]) {

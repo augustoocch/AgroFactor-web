@@ -9,6 +9,7 @@ import Link from "next/link";
 import { Tooltip } from "@/components/Tooltip";
 import { EncabezadoPantalla } from "@/components/EncabezadoPantalla";
 import { InfoAside } from "@/components/InfoAside";
+import { PasosDespuesDelEvento } from "@/components/PasosDespuesDelEvento";
 import { boton, enlace } from "@/lib/estilos";
 import { rutaDe } from "@/lib/navegacion";
 import { TablaItemsImpacto } from "@/components/TablaItemsImpacto";
@@ -107,6 +108,8 @@ export function PanelImpactoEconomico({ establecimientoId }: { establecimientoId
         }
       />
 
+      <PasosDespuesDelEvento establecimientoId={establecimientoId} actual="impacto" />
+
       {!informe && (
         <div className="rounded-xl border border-dashed border-paper-300 px-6 py-10 text-center">
           <p className="font-display text-lg text-ink-950">Todavía no hay un borrador</p>
@@ -158,29 +161,34 @@ export function PanelImpactoEconomico({ establecimientoId }: { establecimientoId
                 </p>
                 <p className="text-sm text-ink-600">total estimado</p>
               </div>
-              <div className="flex items-center gap-2">
-                {informe.estado === "BORRADOR" ? (
-                  <Tooltip texto={hayItemsSinMonto ? "Completá el monto de todos los ítems antes de confirmar" : undefined} subrayado={false} posicion="arriba" alineacion="derecha">
+              <div className="flex flex-col items-end gap-2">
+                <div className="flex items-center gap-2">
+                  {informe.estado === "BORRADOR" ? (
+                    <Tooltip texto={hayItemsSinMonto ? "Completá el monto de todos los ítems antes de confirmar" : undefined} subrayado={false} posicion="arriba" alineacion="derecha">
+                      <button
+                        onClick={() => confirmar.mutate()}
+                        disabled={hayItemsSinMonto || confirmar.isPending}
+                        className={boton.secundario}
+                      >
+                        Confirmar informe
+                      </button>
+                    </Tooltip>
+                  ) : (
+                    <span className="rounded-full bg-risk-bajo-bg px-3 py-1 text-xs font-medium text-risk-bajo-ink">Confirmado</span>
+                  )}
+                  <Tooltip texto={informe.estado !== "CONFIRMADO" ? "Confirmá el informe antes de descargarlo" : undefined} subrayado={false} posicion="arriba" alineacion="derecha">
                     <button
-                      onClick={() => confirmar.mutate()}
-                      disabled={hayItemsSinMonto || confirmar.isPending}
-                      className={boton.secundario}
+                      onClick={() => generarPdf.mutate()}
+                      disabled={informe.estado !== "CONFIRMADO" || generarPdf.isPending}
+                      className={boton.primario}
                     >
-                      Confirmar informe
+                      {generarPdf.isPending ? "Generando PDF..." : "Descargar informe"}
                     </button>
                   </Tooltip>
-                ) : (
-                  <span className="rounded-full bg-risk-bajo-bg px-3 py-1 text-xs font-medium text-risk-bajo-ink">Confirmado</span>
+                </div>
+                {informe.estado === "BORRADOR" && hayItemsSinMonto && (
+                  <p className="text-sm text-ink-700">Completá el monto de los ítems sin valor para poder confirmar.</p>
                 )}
-                <Tooltip texto={informe.estado !== "CONFIRMADO" ? "Confirmá el informe antes de descargarlo" : undefined} subrayado={false} posicion="arriba" alineacion="derecha">
-                  <button
-                    onClick={() => generarPdf.mutate()}
-                    disabled={informe.estado !== "CONFIRMADO" || generarPdf.isPending}
-                    className={boton.primario}
-                  >
-                    {generarPdf.isPending ? "Generando PDF..." : "Descargar informe"}
-                  </button>
-                </Tooltip>
               </div>
             </div>
           </motion.div>
