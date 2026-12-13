@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Canvas } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
+import { ControlesAvanzados, rosaDeLosVientos, type ParametrosSimulacion } from "@/components/ControlesSimulacion";
 import { EscenaSimulacion, VISTAS, type ActivoMarcador } from "@/components/EscenaSimulacion";
 import { InfoModal } from "@/components/InfoModal";
 import { SimulacionPlana } from "@/components/SimulacionPlana";
@@ -102,90 +103,20 @@ function proyectarActivos(
     });
 }
 
-export interface ParametrosSimulacion {
-  modo: "real" | "sintetico";
-  escenarioLluviaMm: number;
-  horas: number;
-  vientoKmh: number;
-  direccionVientoDeg: number;
-  lluvia5DiasMm: number;
-  humedadSueloM3m3: number;
-}
-
-// Humedad a la que el perfil ya no admite mas agua. Es el mismo tope que usa el calculo, y sirve
-// para mostrar la humedad como "que tan lleno esta el suelo" en vez de en m3/m3.
-const HUMEDAD_SATURACION_M3M3 = 0.45;
 /** Cuanto dura cada hora simulada en la reproduccion. La vista plana interpola dentro de ese lapso. */
 const MS_POR_HORA = 420;
 
-const PUNTOS_CARDINALES = [
-  { deg: 0, etiqueta: "N" },
-  { deg: 45, etiqueta: "NE" },
-  { deg: 90, etiqueta: "E" },
-  { deg: 135, etiqueta: "SE" },
-  { deg: 180, etiqueta: "S" },
-  { deg: 225, etiqueta: "SO" },
-  { deg: 270, etiqueta: "O" },
-  { deg: 315, etiqueta: "NO" },
-];
+/** Grupo hidrologico en palabras: la letra no le dice nada a quien no conoce el metodo. */
+const SUELO_POR_GRUPO: Record<string, string> = {
+  A: "absorbe mucho",
+  B: "absorbe bien",
+  C: "absorbe poco",
+  D: "absorbe muy poco",
+};
 
-function rosaDeLosVientos(deg: number): string {
-  const indice = Math.round(((deg % 360) + 360) % 360 / 45) % 8;
-  return PUNTOS_CARDINALES[indice].etiqueta;
-}
-
-function Deslizador({
-  etiqueta,
-  valor,
-  min,
-  max,
-  paso,
-  unidad,
-  ayuda,
-  formatearValor,
-  onChange,
-}: {
-  etiqueta: string;
-  valor: number;
-  min: number;
-  max: number;
-  paso: number;
-  unidad: string;
-  ayuda?: string;
-  /** Para los controles cuyo valor interno no se puede mostrar tal cual (ver la humedad del
-      suelo, que se maneja en m3/m3 y en pantalla va como porcentaje del perfil ocupado). */
-  formatearValor?: (v: number) => string;
-  onChange: (v: number) => void;
-}) {
-  return (
-    <div className="space-y-1">
-      <div className="flex items-baseline justify-between gap-2">
-        <label className="text-xs font-medium text-ink-800">{etiqueta}</label>
-        <span className="font-mono text-xs text-brand-700">
-          {formatearValor ? formatearValor(valor) : `${valor}${unidad}`}
-        </span>
-      </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={paso}
-        value={valor}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-brand-600"
-      />
-      {ayuda && <p className="text-[10px] leading-tight text-ink-600">{ayuda}</p>}
-    </div>
-  );
-}
-
-function Grupo({ titulo, children }: { titulo: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-2 rounded-xl border border-paper-300 bg-paper-50 p-3">
-      <p className="text-[10px] font-medium uppercase tracking-wide text-brand-600">{titulo}</p>
-      {children}
-    </div>
-  );
+/** Con napa alta el grupo viene como "C/D": se muestra el ultimo, el caso pesimista (absorbe menos). */
+function sueloEnPalabras(grupo: string): string {
+  return SUELO_POR_GRUPO[grupo.split("/").pop() ?? grupo] ?? "sin dato";
 }
 
 function Metrica({ etiqueta, valor, detalle }: { etiqueta: string; valor: string; detalle?: string }) {
@@ -211,6 +142,8 @@ interface Props {
   recalculando: boolean;
   onCambiar: (p: ParametrosSimulacion) => void;
   onRestablecer: () => void;
+  /** Lo que hace el boton de restablecer, dicho en palabras (depende de si hay valores sugeridos). */
+  textoRestablecer: string;
 }
 
 export function SimulacionInundacion({
@@ -223,12 +156,13 @@ export function SimulacionInundacion({
   recalculando,
   onCambiar,
   onRestablecer,
+  textoRestablecer,
 }: Props) {
   const [indicePaso, setIndicePaso] = useState(0);
   const [reproduciendo, setReproduciendo] = useState(true);
   const [vista, setVista] = useState(VISTAS[0]);
   // 3D: relieve y escurrimiento. 2D: la forma del lote vista desde arriba, con isobandas.
-  const [modoVista, setModoVista] = useState<"3d" | "2d">("3d");
+  const [modoVista, setModoVista] = useState<"3d" | "2d">("2d");
   const [mostrarFlechas, setMostrarFlechas] = useState(true);
   const [mostrarLluvia, setMostrarLluvia] = useState(true);
   const [activoSeleccionadoId, setActivoSeleccionadoId] = useState<string | null>(null);
@@ -267,8 +201,7 @@ export function SimulacionInundacion({
   if (!simulacion.disponible || !simulacion.terreno || !parametrosHidro || pasos.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-paper-300 p-5 text-center text-sm text-ink-600">
-        No se pudo generar la simulación (el servicio de elevación no respondió). Probá de nuevo o usá el modo de
-        demostración.
+        No se pudo calcular dónde se juntaría el agua en este momento. Probá de nuevo en unos minutos.
       </p>
     );
   }
@@ -291,8 +224,8 @@ export function SimulacionInundacion({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 xl:grid-cols-[1fr_18rem]">
-        {/* --- Escena 3D --- */}
+      <div>
+        {/* --- Escena (plano por defecto; el 3D se elige en el detalle tecnico) --- */}
         <div className="space-y-2">
           <div className="relative h-[30rem] w-full overflow-hidden rounded-2xl border border-paper-300 bg-gradient-to-b from-[#dbe7f0] to-[#f0ece3]">
             {modoVista === "2d" ? (
@@ -337,7 +270,7 @@ export function SimulacionInundacion({
               <p className="font-mono text-xs text-ink-950">Hora {paso.hora} de {pasos.length}</p>
               <p className="font-mono text-[11px] text-ink-600">Lluvia {paso.lluviaMmH.toFixed(1)} mm/h</p>
               <p className="font-mono text-[11px] text-ink-600">
-                Anegado {paso.superficieAnegadaPct.toFixed(0)}% · max {(paso.laminaMaximaMm / 10).toFixed(1)} cm
+                Anegado {paso.superficieAnegadaPct.toFixed(0)}% · máx {(paso.laminaMaximaMm / 10).toFixed(1)} cm
               </p>
               {marcadoresActivos.length > 0 && (
                 <p className="mt-1 border-t border-paper-300 pt-1 font-mono text-[11px] font-medium text-clay-600">
@@ -350,7 +283,7 @@ export function SimulacionInundacion({
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-paper-50/45 backdrop-blur-[1px]">
                 <div className="flex items-center gap-2.5 rounded-full bg-paper-50 px-4 py-2 shadow-lg">
                   <span className="block h-4 w-4 animate-spin rounded-full border-2 border-paper-300 border-t-brand-700" />
-                  <span className="text-xs font-medium text-ink-800">Recalculando balance hídrico...</span>
+                  <span className="text-xs font-medium text-ink-800">Calculando dónde se juntaría el agua…</span>
                 </div>
               </div>
             )}
@@ -412,34 +345,6 @@ export function SimulacionInundacion({
               </div>
             )}
 
-            <div className="absolute right-3 top-3 flex flex-col items-end gap-1.5">
-              <div role="group" aria-label="Tipo de vista" className="flex rounded-full bg-paper-50/90 p-0.5 shadow-sm">
-                {(["3d", "2d"] as const).map((m) => (
-                  <button
-                    key={m}
-                    onClick={() => setModoVista(m)}
-                    aria-pressed={modoVista === m}
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
-                      modoVista === m ? "bg-ink-800 text-paper-50" : "text-ink-700"
-                    }`}
-                  >
-                    {m === "3d" ? "3D" : "Plano"}
-                  </button>
-                ))}
-              </div>
-              {modoVista === "3d" && VISTAS.map((v) => (
-                <button
-                  key={v.nombre}
-                  onClick={() => setVista(v)}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium shadow-sm ${
-                    vista.nombre === v.nombre ? "bg-brand-700 text-paper-50" : "bg-paper-50/90 text-ink-700"
-                  }`}
-                >
-                  {v.nombre}
-                </button>
-              ))}
-            </div>
-
             <div className="absolute bottom-3 right-3 flex flex-col items-end gap-1.5">
               <InfoModal titulo="Cómo leer esta escena" etiqueta="¿Qué estoy viendo?">
                 <ul className="list-disc space-y-2 pl-4">
@@ -448,7 +353,7 @@ export function SimulacionInundacion({
                     se simula igual, porque el agua que lo anega muchas veces baja de una loma vecina.
                   </li>
                   <li>
-                    <strong>Degradé de la lámina de agua</strong>: celeste donde hay poca agua, azul oscuro donde se
+                    <strong>Degradé del agua acumulada</strong>: celeste donde hay poca agua, azul oscuro donde se
                     acumula más.
                   </li>
                   <li>
@@ -462,7 +367,7 @@ export function SimulacionInundacion({
                   </li>
                   <li>
                     <strong>Vista Plano</strong>: el lote con su forma real visto desde arriba (norte arriba). Cada
-                    tono de azul es un rango de lámina de agua; entre una hora y la siguiente el dibujo se interpola
+                    tono de azul es un rango de agua acumulada; entre una hora y la siguiente el dibujo se interpola
                     para seguir hacia dónde avanza el agua.
                   </li>
                   <li>
@@ -508,126 +413,7 @@ export function SimulacionInundacion({
               }}
               className="min-w-[10rem] flex-1 accent-brand-600"
             />
-            <label className="flex items-center gap-1.5 text-xs text-ink-700">
-              <input type="checkbox" checked={mostrarLluvia} onChange={(e) => setMostrarLluvia(e.target.checked)} />
-              Lluvia
-            </label>
-            <label className="flex items-center gap-1.5 text-xs text-ink-700">
-              <input type="checkbox" checked={mostrarFlechas} onChange={(e) => setMostrarFlechas(e.target.checked)} />
-              Escurrimiento
-            </label>
-            <label className="flex items-center gap-1.5 text-xs text-ink-700">
-              Relieve ×{exageracion}
-              <input
-                type="range"
-                min={1}
-                max={40}
-                value={exageracion}
-                onChange={(e) => setExageracion(Number(e.target.value))}
-                className="w-20 accent-clay-500"
-              />
-            </label>
           </div>
-        </div>
-
-        {/* --- Controles --- */}
-        <div className="space-y-3 rounded-2xl border border-paper-300 bg-paper-100 p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-medium text-ink-950">Variables del escenario</h3>
-              <p className="text-[10px] leading-tight text-ink-600">
-                Se recalcula solo al soltar cada control.
-              </p>
-            </div>
-            <button
-              onClick={onRestablecer}
-              className="rounded-full border border-paper-300 bg-paper-50 px-2.5 py-1 text-[11px] font-medium text-brand-700 hover:border-brand-500"
-            >
-              Datos reales
-            </button>
-          </div>
-
-          <div className="flex gap-1.5">
-            {(["real", "sintetico"] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => onCambiar({ ...parametros, modo: m })}
-                className={`flex-1 rounded-full px-2 py-1.5 text-[11px] font-medium ${
-                  parametros.modo === m ? "bg-brand-700 text-paper-50" : "border border-paper-300 text-ink-700"
-                }`}
-              >
-                {m === "real" ? "Terreno real" : "Demo con pendiente"}
-              </button>
-            ))}
-          </div>
-
-          <Grupo titulo="Evento de lluvia">
-            <Deslizador
-              etiqueta="Lluvia total"
-              valor={parametros.escenarioLluviaMm}
-              min={0}
-              max={300}
-              paso={5}
-              unidad=" mm"
-              ayuda="No cae pareja: se reparte a lo largo del evento como lo hace una tormenta de verdad."
-              onChange={(v) => onCambiar({ ...parametros, escenarioLluviaMm: v })}
-            />
-            <Deslizador
-              etiqueta="Duración"
-              valor={parametros.horas}
-              min={6}
-              max={72}
-              paso={6}
-              unidad=" h"
-              onChange={(v) => onCambiar({ ...parametros, horas: v })}
-            />
-          </Grupo>
-
-          <Grupo titulo="Estado previo del suelo">
-            <Deslizador
-              etiqueta="Lluvia previa (5 días)"
-              valor={parametros.lluvia5DiasMm}
-              min={0}
-              max={150}
-              paso={5}
-              unidad=" mm"
-              ayuda="Cuánto llovió antes del evento. Sobre un suelo ya mojado, la misma lluvia deja más agua arriba."
-              onChange={(v) => onCambiar({ ...parametros, lluvia5DiasMm: v })}
-            />
-            <Deslizador
-              etiqueta="Humedad del suelo"
-              valor={parametros.humedadSueloM3m3}
-              min={0.05}
-              max={0.45}
-              paso={0.01}
-              unidad=""
-              formatearValor={(v) => `${Math.round((v / HUMEDAD_SATURACION_M3M3) * 100)}% lleno`}
-              ayuda="Cuánta agua tiene el suelo antes de la primera gota. Al 100 % ya no le entra una gota más."
-              onChange={(v) => onCambiar({ ...parametros, humedadSueloM3m3: v })}
-            />
-          </Grupo>
-
-          <Grupo titulo="Viento">
-            <Deslizador
-              etiqueta="Velocidad"
-              valor={parametros.vientoKmh}
-              min={0}
-              max={80}
-              paso={1}
-              unidad=" km/h"
-              ayuda="Seca más rápido el suelo y empuja el agua que queda en superficie."
-              onChange={(v) => onCambiar({ ...parametros, vientoKmh: v })}
-            />
-            <Deslizador
-              etiqueta={`Dirección (${rosaDeLosVientos(parametros.direccionVientoDeg)})`}
-              valor={parametros.direccionVientoDeg}
-              min={0}
-              max={350}
-              paso={10}
-              unidad="°"
-              onChange={(v) => onCambiar({ ...parametros, direccionVientoDeg: v })}
-            />
-          </Grupo>
         </div>
       </div>
 
@@ -637,7 +423,7 @@ export function SimulacionInundacion({
           <div>
             <h3 className="text-sm font-medium text-ink-950">Activos expuestos en este escenario</h3>
             <p className="text-[11px] leading-tight text-ink-600">
-              Cruza la posición de cada activo con la lámina de agua hora por hora. Tocá un ítem para ubicarlo en la
+              Cruza la posición de cada activo con el agua acumulada hora por hora. Tocá un ítem para ubicarlo en la
               escena, o un marcador en la escena para ver su ficha.
             </p>
           </div>
@@ -705,10 +491,94 @@ export function SimulacionInundacion({
         </div>
       )}
 
-      {/* --- Resultados del balance hidrico --- */}
+      {/* --- Detalle tecnico: cerrado, para el asesor que quiere auditar el calculo --- */}
+      <details className="group rounded-2xl border border-paper-300 bg-paper-100 p-4">
+        <summary className="cursor-pointer list-none text-sm font-medium text-brand-700 [&::-webkit-details-marker]:hidden">
+          <span className="group-open:hidden">Ver detalle técnico</span>
+          <span className="hidden group-open:inline">Ocultar detalle técnico</span>
+        </summary>
+        <div className="mt-4 space-y-5">
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium text-ink-950">Cómo se ve el mapa</h3>
+            <div className="flex flex-wrap items-center gap-3">
+              <div role="group" aria-label="Tipo de vista" className="flex rounded-full border border-paper-300 bg-paper-50 p-0.5">
+                {(["2d", "3d"] as const).map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => setModoVista(m)}
+                    aria-pressed={modoVista === m}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                      modoVista === m ? "bg-ink-800 text-paper-50" : "text-ink-700"
+                    }`}
+                  >
+                    {m === "3d" ? "Relieve en 3D" : "Plano"}
+                  </button>
+                ))}
+              </div>
+              {modoVista === "3d" &&
+                VISTAS.map((v) => (
+                  <button
+                    key={v.nombre}
+                    onClick={() => setVista(v)}
+                    aria-pressed={vista.nombre === v.nombre}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                      vista.nombre === v.nombre
+                        ? "border-brand-700 bg-brand-700 text-paper-50"
+                        : "border-paper-300 bg-paper-50 text-ink-700"
+                    }`}
+                  >
+                    {v.nombre}
+                  </button>
+                ))}
+              {modoVista === "3d" && (
+                <>
+                  <label className="flex items-center gap-1.5 text-xs text-ink-700">
+                    <input type="checkbox" checked={mostrarLluvia} onChange={(e) => setMostrarLluvia(e.target.checked)} />
+                    Mostrar la lluvia
+                  </label>
+                  <label className="flex items-center gap-1.5 text-xs text-ink-700">
+                    <input type="checkbox" checked={mostrarFlechas} onChange={(e) => setMostrarFlechas(e.target.checked)} />
+                    Mostrar hacia dónde corre el agua
+                  </label>
+                  <label className="flex items-center gap-1.5 text-xs text-ink-700">
+                    Exagerar el relieve
+                    <input
+                      type="range"
+                      min={1}
+                      max={40}
+                      value={exageracion}
+                      onChange={(e) => setExageracion(Number(e.target.value))}
+                      className="w-20 accent-clay-500"
+                    />
+                  </label>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-medium text-ink-950">Afinar el escenario</h3>
+                <p className="text-[11px] leading-tight text-ink-600">Se recalcula solo al soltar cada control.</p>
+              </div>
+              <button
+                onClick={onRestablecer}
+                className="rounded-full border border-paper-300 bg-paper-50 px-2.5 py-1 text-[11px] font-medium text-brand-700 hover:border-brand-500"
+              >
+                {textoRestablecer}
+              </button>
+            </div>
+            <p className="text-[11px] leading-tight text-ink-600">
+              El pronóstico usa la humedad real del suelo de hoy; acá usás la que elegiste.
+            </p>
+            <ControlesAvanzados parametros={parametros} onCambiar={onCambiar} />
+          </div>
+
+          {/* --- Balance de agua del evento --- */}
       <div>
         <div className="mb-2 flex items-center gap-1.5">
-          <h3 className="text-sm font-medium text-ink-950">Balance hídrico del evento</h3>
+          <h3 className="text-sm font-medium text-ink-950">Cuánta agua entra y cuánta sale</h3>
           <InfoModal titulo="Qué hace esta simulación">
             <p>
               Reparte la lluvia hora por hora sobre la altura real del terreno: una parte se infiltra, otra se
@@ -723,17 +593,17 @@ export function SimulacionInundacion({
 
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <Metrica
-            etiqueta="Lámina máxima"
+            etiqueta="Máximo de agua"
             valor={`${(parametrosHidro.laminaMaximaMm / 10).toFixed(1)} cm`}
             detalle={`Pico a la hora ${parametrosHidro.horaPicoAnegamiento}`}
           />
           <Metrica
             etiqueta="Superficie anegada"
             valor={`${parametrosHidro.superficieAnegadaPct.toFixed(0)}%`}
-            detalle="Celdas con más de 1 cm de agua"
+            detalle="Parte del terreno con más de 1 cm de agua"
           />
           <Metrica
-            etiqueta="Infiltración"
+            etiqueta="Agua que absorbe el suelo"
             valor={`${parametrosHidro.infiltracionMediaMm.toFixed(0)} mm`}
             detalle={`De ${parametrosHidro.lluviaTotalMm.toFixed(0)} mm caidos`}
           />
@@ -756,12 +626,12 @@ export function SimulacionInundacion({
               su analisis. Se omite si la corrida no trajo datos de suelo. */}
           {parametrosHidro.grupoHidrologico && (
             <Metrica
-              etiqueta="Suelo"
-              valor={`Grupo ${parametrosHidro.grupoHidrologicoDual ?? parametrosHidro.grupoHidrologico}`}
+              etiqueta="Tipo de suelo"
+              valor={sueloEnPalabras(parametrosHidro.grupoHidrologicoDual ?? parametrosHidro.grupoHidrologico)}
               detalle={
                 parametrosHidro.procedenciaSuelo === "SUPUESTO_REGIONAL"
                   ? "Supuesto regional: no se midio el suelo de este campo"
-                  : `${parametrosHidro.claseTexturalSuelo ?? "textura resuelta"}${
+                  : `${parametrosHidro.claseTexturalSuelo ?? "textura sin determinar"}${
                       parametrosHidro.coberturaSueloPct != null
                         ? ` · medido en el ${parametrosHidro.coberturaSueloPct.toFixed(0)}% del lote`
                         : ""
@@ -775,20 +645,20 @@ export function SimulacionInundacion({
             detalle={`Ya ocupado ${parametrosHidro.saturacionInicialPct.toFixed(0)}%`}
           />
           <Metrica
-            etiqueta="Evapotranspiración"
+            etiqueta="Agua que se evapora"
             valor={`${parametrosHidro.et0MmDia.toFixed(1)} mm/día`}
             detalle={`Viento ${parametrosHidro.vientoKmh.toFixed(0)} km/h ${rosaDeLosVientos(parametrosHidro.direccionVientoDeg)}`}
           />
           <Metrica
             etiqueta="Desnivel del lote"
             valor={`${parametrosHidro.desnivelM.toFixed(1)} m`}
-            detalle={`Celda de ${parametrosHidro.celdaM.toFixed(0)} m`}
+            detalle="Del punto más alto al más bajo"
           />
         </div>
 
         {parametrosHidro.procedenciaSuelo === "SUPUESTO_REGIONAL" && (
           <p className="mt-2 rounded-xl border border-dashed border-ink-400/40 p-3 text-xs leading-snug text-ink-600">
-            El suelo de este campo no está cargado, así que la corrida asume grupo hidrológico D
+            El suelo de este campo no está cargado, así que la corrida asume un suelo que absorbe muy poco
             -el de los suelos sódicos dominantes de la Pampa Deprimida-. Si tu campo es más
             arenoso, esta estimación te sobreestima el agua que corre. Cargar la profundidad de
             napa de un sector es lo que más cambia el resultado.
@@ -798,17 +668,21 @@ export function SimulacionInundacion({
         {parametrosHidro.grupoHidrologicoDual && (
           <p className="mt-2 rounded-xl border border-clay-500/40 bg-clay-100 p-3 text-xs leading-snug text-clay-600">
             Con la napa a {parametrosHidro.napaCm} cm, el suelo de este campo se comporta como
-            grupo D aunque su textura sea {parametrosHidro.claseTexturalSuelo}: por debajo de los
-            60 cm de freatica el perfil ya no tiene donde guardar el agua.
+            un suelo que absorbe muy poco aunque su textura sea {parametrosHidro.claseTexturalSuelo}: por debajo de los
+            60 cm de napa el perfil ya no tiene dónde guardar el agua.
           </p>
         )}
 
         {parametrosHidro.advertencia && (
           <p className="mt-2 rounded-xl border border-clay-500/40 bg-clay-100 p-3 text-xs leading-snug text-clay-600">
-            {parametrosHidro.advertencia}
+            El lote es casi plano: las diferencias de altura son menores que lo que el mapa de elevación puede medir.
+            Dónde se junta el agua es aproximado, pero la conclusión de fondo vale: casi no hay pendiente para que el
+            agua se vaya.
           </p>
         )}
       </div>
+        </div>
+      </details>
     </div>
   );
 }

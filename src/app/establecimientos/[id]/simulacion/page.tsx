@@ -4,13 +4,22 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
+import { ControlesSimples, type ParametrosSimulacion } from "@/components/ControlesSimulacion";
 import { EncabezadoPantalla } from "@/components/EncabezadoPantalla";
 import { InfoAside } from "@/components/InfoAside";
 import { api } from "@/lib/api";
+import { coincideConSugerido, escenarioSugerido } from "@/lib/escenario-sugerido";
 import { boton, tarjeta } from "@/lib/estilos";
+import { opcionesPronosticoCampo, opcionesPronosticoLote } from "@/lib/hooks";
 import { revealVariants } from "@/lib/motion";
-import type { ParametrosSimulacion } from "@/components/SimulacionInundacion";
+import { diaLargo } from "@/lib/panorama";
+import {
+  avisoDiferenciaPronostico,
+  fraseResultadoSimulacion,
+  mmDelDia,
+  proximoEvento,
+} from "@/lib/pronostico-frases";
 import type { Activo, Lote, SimulacionInundacion as Simulacion, ZonaSimulada } from "@/lib/types";
 
 const SimulacionInundacion = dynamic(
@@ -19,7 +28,6 @@ const SimulacionInundacion = dynamic(
 );
 
 const PARAMETROS_INICIALES: ParametrosSimulacion = {
-  modo: "real",
   escenarioLluviaMm: 60,
   horas: 24,
   vientoKmh: 12,
@@ -29,6 +37,22 @@ const PARAMETROS_INICIALES: ParametrosSimulacion = {
 };
 
 const TODO_EL_PREDIO = "__predio__";
+/** Hasta aca no se muestra ningun mensaje de espera: una respuesta rapida no necesita explicacion. */
+const MS_ANTES_DE_AVISAR_ESPERA = 3000;
+
+/** Verdadero solo si `esperando` lleva mas de `ms` seguido. */
+function useTrasDemora(esperando: boolean, ms: number): boolean {
+  const [paso, setPaso] = useState(false);
+  useEffect(() => {
+    if (!esperando) return;
+    const temporizador = setTimeout(() => setPaso(true), ms);
+    return () => {
+      clearTimeout(temporizador);
+      setPaso(false);
+    };
+  }, [esperando, ms]);
+  return esperando && paso;
+}
 
 /**
  * Simulador: "que pasaria si". Separado del pronostico porque es otra cosa: el pronostico es un
@@ -39,7 +63,7 @@ const TODO_EL_PREDIO = "__predio__";
  */
 export default function SimulacionPage({ params }: PageProps<"/establecimientos/[id]/simulacion">) {
   const { id } = use(params);
-  const { data: lotes = [] } = useQuery({
+  const { data: lotes = [], isPending: cargandoLotes } = useQuery({
     queryKey: ["lotes", id],
     queryFn: () => api.get<Lote[]>(`/establecimientos/${id}/lotes`),
   });
@@ -63,28 +87,57 @@ export default function SimulacionPage({ params }: PageProps<"/establecimientos/
           </InfoAside>
         }
       />
-      <SeccionSimulacion establecimientoId={id} lotes={lotes} />
+      <SeccionSimulacion establecimientoId={id} lotes={lotes} cargandoLotes={cargandoLotes} />
     </div>
   );
 }
 
-function SeccionSimulacion({ establecimientoId, lotes }: { establecimientoId: string; lotes: Lote[] }) {
+function SeccionSimulacion({
+  establecimientoId,
+  lotes,
+  cargandoLotes,
+}: {
+  establecimientoId: string;
+  lotes: Lote[];
+  cargandoLotes: boolean;
+}) {
   const loteInicial = useSearchParams().get("lote");
   const router = useRouter();
   const [activa, setActiva] = useState(false);
   const [alcanceElegido, setAlcanceLocal] = useState<string>(loteInicial ?? TODO_EL_PREDIO);
-  // Un ?lote= que no es de este campo no se acepta: se vuelve a "Todo el predio".
+  // Un ?lote= no se acepta hasta confirmar que es de este campo: mientras cargan los lotes (o si no
+  // esta entre ellos) el alcance es "Todo el predio" y no se pide nada sobre un id ajeno.
   const alcance =
-    lotes.length > 0 && alcanceElegido !== TODO_EL_PREDIO && !lotes.some((l) => l.id === alcanceElegido)
+    alcanceElegido !== TODO_EL_PREDIO && (cargandoLotes || !lotes.some((l) => l.id === alcanceElegido))
       ? TODO_EL_PREDIO
       : alcanceElegido;
   // El alcance queda en la URL: se puede volver atras, recargar o compartir el mismo escenario.
   const setAlcance = (nuevo: string) => {
     setAlcanceLocal(nuevo);
-    router.replace(nuevo === TODO_EL_PREDIO ? "?" : `?lote=${nuevo}`, { scroll: false });
+    router.replace(nuevo === TODO_EL_PREDIO ? "?" : `?lote=${encodeURIComponent(nuevo)}`, { scroll: false });
   };
-  const [parametros, setParametros] = useState<ParametrosSimulacion>(PARAMETROS_INICIALES);
-  const [parametrosAplicados, setParametrosAplicados] = useState(PARAMETROS_INICIALES);
+
+  // Mismas opciones que Panorama y Pronostico: comparten cache y no se vuelve a pedir.
+  const { data: pronostico } = useQuery(
+    alcance === TODO_EL_PREDIO
+      ? opcionesPronosticoCampo(establecimientoId, 7)
+      : opcionesPronosticoLote(alcance, 7),
+  );
+  const diasPronostico = pronostico?.disponible ? pronostico.dias : null;
+  const evento = diasPronostico ? proximoEvento(diasPronostico) : null;
+  const sugerido = useMemo(() => (evento ? escenarioSugerido(PARAMETROS_INICIALES, evento) : null), [evento]);
+
+  // `null` = todavia no toco nada ni pidio el calculo: rige lo sugerido por el pronostico (o los
+  // valores iniciales). Al pedir el calculo los valores se congelan: un pronostico que llega tarde
+  // o un cambio de lote no puede disparar otra corrida sin que el usuario haga nada.
+  const [manual, setManual] = useState<ParametrosSimulacion | null>(null);
+  const parametros = manual ?? sugerido ?? PARAMETROS_INICIALES;
+  const [parametrosAplicados, setParametrosAplicados] = useState(parametros);
+  const iniciarCalculo = () => {
+    setManual(parametros);
+    setParametrosAplicados(parametros);
+    setActiva(true);
+  };
 
   const { data: activos = [] } = useQuery({
     queryKey: ["activos", establecimientoId],
@@ -99,11 +152,16 @@ function SeccionSimulacion({ establecimientoId, lotes }: { establecimientoId: st
     return () => clearTimeout(t);
   }, [parametros]);
 
-  const { data: simulacion, isFetching } = useQuery({
+  const {
+    data: simulacion,
+    isFetching,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["simulacion-predio", establecimientoId, alcance, parametrosAplicados],
     queryFn: () => {
       const q = new URLSearchParams({
-        modo: parametrosAplicados.modo,
+        modo: "real",
         horas: String(parametrosAplicados.horas),
         escenarioLluviaMm: String(parametrosAplicados.escenarioLluviaMm),
         vientoKmh: String(parametrosAplicados.vientoKmh),
@@ -114,11 +172,18 @@ function SeccionSimulacion({ establecimientoId, lotes }: { establecimientoId: st
       if (alcance !== TODO_EL_PREDIO) q.set("loteId", alcance);
       return api.get<Simulacion>(`/establecimientos/${establecimientoId}/simulacion?${q}`);
     },
-    // Explicita, no automatica: la primera corrida consulta elevacion y puede tardar hasta un minuto.
+    // Explicita, no automatica: la primera corrida puede tardar bastante.
     enabled: activa,
     placeholderData: keepPreviousData,
     staleTime: 30 * 60 * 1000,
   });
+
+  const esperaLarga = useTrasDemora(activa && !simulacion && isFetching, MS_ANTES_DE_AVISAR_ESPERA);
+  const resultado = simulacion?.disponible && simulacion.parametros && simulacion.pasos.length > 0 ? simulacion : null;
+  const diaParecido =
+    resultado?.parametros && diasPronostico
+      ? avisoDiferenciaPronostico(diasPronostico, resultado.parametros.lluviaTotalMm, resultado.parametros.laminaMaximaMm)
+      : null;
 
   return (
     <div className="space-y-5">
@@ -128,6 +193,7 @@ function SeccionSimulacion({ establecimientoId, lotes }: { establecimientoId: st
           <button
             key={opcion.id}
             onClick={() => setAlcance(opcion.id)}
+            aria-pressed={alcance === opcion.id}
             className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
               alcance === opcion.id
                 ? "border-clay-500 bg-clay-100 text-clay-600"
@@ -139,28 +205,73 @@ function SeccionSimulacion({ establecimientoId, lotes }: { establecimientoId: st
         ))}
       </div>
 
-      {!activa && (
-        <div className="rounded-xl border border-dashed border-paper-300 px-6 py-10 text-center">
-          <button onClick={() => setActiva(true)} className={boton.primario}>
-            Correr simulación
+      <div className={`${tarjeta} space-y-3 p-4`}>
+        <ControlesSimples parametros={parametros} onCambiar={setManual} />
+        <p className="text-xs text-ink-600">
+          {evento && sugerido ? (
+            coincideConSugerido(parametros, sugerido) ? (
+              <>
+                Sugerido por el pronóstico: {diaLargo(evento.fecha)}, {mmDelDia(sugerido.escenarioLluviaMm)}.{" "}
+                {manual === null && (
+                  <button onClick={() => setManual(PARAMETROS_INICIALES)} className="font-medium text-brand-700 underline">
+                    Usar mis valores
+                  </button>
+                )}
+              </>
+            ) : (
+              <button onClick={() => setManual(sugerido)} className="font-medium text-brand-700 underline">
+                Usar lo sugerido por el pronóstico: {diaLargo(evento.fecha)}, {mmDelDia(sugerido.escenarioLluviaMm)}
+              </button>
+            )
+          ) : diasPronostico ? (
+            "No se espera lluvia en los próximos 7 días: elegí vos cuánta lluvia probar."
+          ) : (
+            "Es un escenario que armás vos, no un pronóstico."
+          )}
+        </p>
+        {!activa && (
+          <button onClick={iniciarCalculo} className={boton.primario}>
+            Ver qué pasaría
           </button>
-          <p className="mx-auto mt-2 max-w-md text-xs text-ink-600">
-            La primera corrida de cada alcance consulta la elevación del terreno y puede tardar hasta un minuto. Las
-            siguientes son inmediatas: el relieve no cambia y queda cacheado.
-          </p>
+        )}
+      </div>
+
+      {activa && !simulacion && isFetching && (
+        <div className={`${tarjeta} p-6 text-center`} role="status">
+          <span className="mx-auto block h-5 w-5 animate-spin rounded-full border-2 border-paper-300 border-t-clay-500" />
+          {esperaLarga && (
+            <>
+              <p className="mt-2 text-sm text-ink-700">Calculando dónde se juntaría el agua…</p>
+              <p className="text-xs text-ink-600">Podés seguir usando la app: el resultado queda guardado.</p>
+            </>
+          )}
         </div>
       )}
 
-      {activa && !simulacion && isFetching && (
-        <div className={`${tarjeta} p-6 text-center`}>
-          <span className="mx-auto block h-5 w-5 animate-spin rounded-full border-2 border-paper-300 border-t-clay-500" />
-          <p className="mt-2 text-sm text-ink-700">Consultando la elevación del terreno y resolviendo el balance...</p>
-          <p className="text-xs text-ink-600">Puede tardar hasta un minuto la primera vez.</p>
+      {activa && !simulacion && isError && (
+        <div className={`${tarjeta} p-6 text-center`} role="alert">
+          <p className="text-sm text-ink-700">No pudimos calcular dónde se juntaría el agua. Probá de nuevo.</p>
+          <button onClick={() => refetch()} className={`${boton.secundario} mt-3`}>
+            Reintentar
+          </button>
         </div>
       )}
 
       {activa && simulacion && (
         <>
+          {resultado?.parametros && (
+            <div className={`${tarjeta} p-4`}>
+              <p className="max-w-3xl text-[0.95rem] leading-relaxed text-ink-900">
+                {fraseResultadoSimulacion(resultado.parametros, resultado.pasos)}
+              </p>
+              {diaParecido && (
+                <p className="mt-2 max-w-3xl text-xs text-ink-600">
+                  El pronóstico del {diaLargo(diaParecido.fecha)} ({mmDelDia(diaParecido.precipitacionMm)}) da otra
+                  cantidad de agua: el pronóstico usa la humedad real del suelo de hoy; acá usás la que elegiste.
+                </p>
+              )}
+            </div>
+          )}
           <SimulacionInundacion
             simulacion={simulacion}
             // "Todo el predio": todos los lotes, clickeables para enfocar uno. Enfocado en uno: solo ese.
@@ -170,8 +281,9 @@ function SeccionSimulacion({ establecimientoId, lotes }: { establecimientoId: st
             activos={activosDelAlcance}
             parametros={parametros}
             recalculando={isFetching}
-            onCambiar={setParametros}
-            onRestablecer={() => setParametros(PARAMETROS_INICIALES)}
+            onCambiar={setManual}
+            onRestablecer={() => setManual(sugerido ?? PARAMETROS_INICIALES)}
+            textoRestablecer={sugerido ? "Volver a lo sugerido por el pronóstico" : "Volver a los valores iniciales"}
           />
           {alcance === TODO_EL_PREDIO && simulacion.ranking.length > 0 && (
             <RankingZonas

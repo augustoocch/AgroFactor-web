@@ -200,7 +200,7 @@ export function SimulacionPlana({
           className="h-full w-full"
           preserveAspectRatio="xMidYMid meet"
           role="img"
-          aria-label={`Lámina de agua sobre el lote, hora ${actual.hora}`}
+          aria-label={`Agua acumulada sobre el lote, hora ${actual.hora}`}
           onPointerMove={alMover}
           onPointerLeave={() => setPuntero(null)}
         >
@@ -332,7 +332,7 @@ export function SimulacionPlana({
       {niveles.length > 0 ? (
         // pr-44: el boton "¿Que estoy viendo?" de la escena vive en la esquina inferior derecha.
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-3 pl-6 pr-44 text-[11px] text-ink-600">
-          <span className="font-medium text-ink-700">Lámina de agua</span>
+          <span className="font-medium text-ink-700">Agua acumulada</span>
           {niveles.map((n, i) => (
             <span key={n} className="flex items-center gap-1">
               <span className="h-2.5 w-4 rounded-sm" style={{ backgroundColor: colorNivel(i, niveles.length) }} />
