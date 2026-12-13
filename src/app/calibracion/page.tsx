@@ -105,7 +105,7 @@ export default function CalibracionPage() {
   });
 
   if (sesion && !sesion.adminPlataforma) {
-    return <p className="text-ink-600">El sandbox de calibración es solo para administradores de la plataforma.</p>;
+    return <p className="text-ink-600">El sandbox de calibración es solo para el equipo AgroFactor.</p>;
   }
 
   const hayEnCurso = corridas.some((c) => EN_CURSO.has(c.estado));

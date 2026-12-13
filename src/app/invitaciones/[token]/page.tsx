@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use } from "react";
 import { BrandMark } from "@/components/BrandMark";
+import { ListasPuedeNoPuede } from "@/components/ListasPuedeNoPuede";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { boton, tarjeta } from "@/lib/estilos";
-import { fechaCorta } from "@/lib/permisos";
+import { fechaCorta, QUE_PUEDE_EL_INVITADO } from "@/lib/permisos";
 import type { EstadoAcceso, Invitacion } from "@/lib/types";
 
 const YA_NO_VIGENTE: Partial<Record<EstadoAcceso, string>> = {
@@ -88,6 +89,14 @@ export default function InvitacionPage({ params }: PageProps<"/invitaciones/[tok
                 ? `te cede la gestión del establecimiento${invitacion.fechaFinCesion ? ` hasta el ${fechaCorta(invitacion.fechaFinCesion)}` : ""}. Mientras dure, vas a ser su único titular: el propietario no verá lo que cargues, y vas a poder sumar a tus propios asesores.`
                 : "te suma como asesor: vas a ver lluvias, alertas, plan de acción y reportes del campo, y vas a poder cargar datos igual que el titular."}
             </p>
+            {invitacion.estado === "PENDIENTE" && QUE_PUEDE_EL_INVITADO[invitacion.rol] ? (
+              <ListasPuedeNoPuede
+                puede={QUE_PUEDE_EL_INVITADO[invitacion.rol].puede}
+                noPuede={QUE_PUEDE_EL_INVITADO[invitacion.rol].noPuede}
+                encabezadoPuede="Vas a poder"
+                encabezadoNoPuede="No vas a poder"
+              />
+            ) : null}
             <p className="text-xs text-ink-600">Enviada a {invitacion.emailInvitadoEnmascarado}.</p>
 
             {invitacion.estado !== "PENDIENTE" ? (

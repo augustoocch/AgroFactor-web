@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { api, ApiError } from "@/lib/api";
@@ -31,8 +31,24 @@ const PERFILES: { value: FormValues["perfilProductivo"]; label: string }[] = [
   { value: "MIXTO", label: "Mixto" },
 ];
 
+const TENENCIAS: FormValues["tipoTenencia"][] = ["PROPIO", "ARRENDADO", "MIXTO"];
+
+/** `?tenencia=` solo se usa si es una tenencia conocida: viene de la URL y no es de fiar. */
+function tenenciaInicial(valor: string | null): FormValues["tipoTenencia"] {
+  return TENENCIAS.find((t) => t === valor) ?? "PROPIO";
+}
+
 export default function NuevoEstablecimientoPage() {
+  return (
+    <Suspense fallback={null}>
+      <FormularioNuevoEstablecimiento />
+    </Suspense>
+  );
+}
+
+function FormularioNuevoEstablecimiento() {
   const router = useRouter();
+  const tenencia = tenenciaInicial(useSearchParams().get("tenencia"));
   const [error, setError] = useState<string | null>(null);
 
   const {
@@ -43,7 +59,7 @@ export default function NuevoEstablecimientoPage() {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { tipoTenencia: "PROPIO", perfilProductivo: "MIXTO", partido: "", provincia: "" },
+    defaultValues: { tipoTenencia: tenencia, perfilProductivo: "MIXTO", partido: "", provincia: "" },
   });
 
   const perfilElegido = watch("perfilProductivo");

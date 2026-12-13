@@ -34,7 +34,7 @@ export function AppHeader() {
           )}
           <div className="text-right leading-tight">
             <p className="text-sm font-medium text-ink-950">{sesion.nombre}</p>
-            <p className="text-xs uppercase tracking-wide text-brand-600">{ETIQUETA_PERFIL[sesion.perfil] ?? ""}</p>
+            <p className="text-xs uppercase tracking-wide text-brand-600">{sesion.adminPlataforma ? "Equipo AgroFactor" : (ETIQUETA_PERFIL[sesion.perfil] ?? "")}</p>
           </div>
           <button
             onClick={() => {

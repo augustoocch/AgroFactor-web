@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { BrandMark } from "@/components/BrandMark";
+import { FranjaRol } from "@/components/FranjaRol";
 import { Icono } from "@/components/Icono";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -151,6 +152,8 @@ export function EstablecimientoShell({
             </>
           )}
         </AnimatePresence>
+
+        <FranjaRol miAcceso={establecimiento?.miAcceso} />
 
         <main className="mx-auto w-full max-w-[76rem] flex-1 px-4 pb-20 pt-6 sm:px-6 lg:px-10 lg:pb-9 lg:pt-9">{children}</main>
 
