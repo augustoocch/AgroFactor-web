@@ -62,7 +62,7 @@ export function PanelReportes({ establecimientoId }: { establecimientoId: string
           <h2 className="font-display text-lg font-medium text-ink-950">Informe de emergencia agropecuaria</h2>
           <p className="mt-1 text-sm leading-relaxed text-ink-600">
             Documenta el daño declarado, su cálculo y el agua que registró el sistema, como evidencia para el trámite
-            de la Ley 26.509. Necesita un plan de acción armado previamente.
+            de la Ley 26.509.
           </p>
           {elegibilidad && (
             <p
